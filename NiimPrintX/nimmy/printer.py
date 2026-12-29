@@ -3,10 +3,10 @@ import asyncio
 import struct
 import math
 from PIL import Image, ImageOps
-from .exception import BLEException, PrinterException
+from .exception import BLEException, CommandNotSupported, PrinterException
 from .bluetooth import BLETransport
 from .logger_config import get_logger
-from .packet import NiimbotPacket, packet_to_int
+from .packet import NiimbotPacket, PacketReader, packet_to_int
 
 from devtools import debug
 
@@ -42,13 +42,55 @@ class RequestCodeEnum(enum.IntEnum):
     GET_PRINT_STATUS = 163  # 0xA3
 
 
+# Packet types the printer answers with. Protocol reference: https://github.com/MultiMote/niimbluelib
+RESPONSE_CODES = {
+    RequestCodeEnum.GET_RFID: {0x1B},
+    RequestCodeEnum.HEARTBEAT: {0xD9, 0xDD, 0xDE, 0xDF},
+    RequestCodeEnum.SET_LABEL_TYPE: {0x33},
+    RequestCodeEnum.SET_LABEL_DENSITY: {0x31},
+    RequestCodeEnum.START_PRINT: {0x02},
+    RequestCodeEnum.END_PRINT: {0xF4},
+    RequestCodeEnum.START_PAGE_PRINT: {0x04},
+    RequestCodeEnum.END_PAGE_PRINT: {0xE4},
+    RequestCodeEnum.ALLOW_PRINT_CLEAR: {0x30},
+    RequestCodeEnum.SET_DIMENSION: {0x14},
+    RequestCodeEnum.SET_QUANTITY: {0x16},
+    RequestCodeEnum.GET_PRINT_STATUS: {0xB3},
+}
+RESPONSE_NOT_SUPPORTED = 0x00
+RESPONSE_PRINT_ERROR = 0xDB
+
+PRINT_ERRORS = {
+    0x01: "cover is open",
+    0x02: "out of paper",
+    0x03: "battery is low",
+    0x04: "battery fault",
+    0x05: "cancelled on the printer",
+    0x06: "invalid print data",
+    0x07: "printer is overheated",
+    0x08: "paper feed fault",
+    0x09: "printer is busy",
+    0x0A: "print head is missing",
+    0x0B: "printer is too cold",
+    0x0C: "print head is loose",
+    0x10: "wrong paper",
+    0x11: "label type was rejected",
+    0x13: "print density was rejected",
+}
+
+
+def print_error_message(code):
+    return f"Printer error {code}: {PRINT_ERRORS.get(code, 'unknown error')}"
+
+
 class PrinterClient:
     def __init__(self, device):
         self.char_uuid = None
         self.device = device
         self.transport = BLETransport()
-        self.notification_event = asyncio.Event()
-        self.notification_data = None
+        self._reader = PacketReader()
+        self._command_lock = asyncio.Lock()
+        self._pending = None  # (expected response types, future) of the command in flight
 
     async def __aenter__(self):
         await self.connect()
@@ -58,14 +100,19 @@ class PrinterClient:
         await self.disconnect()
 
     async def connect(self):
-        """Connect and locate the print characteristic; raises if either step fails."""
+        """Connect and subscribe to the printer's responses; raises if either step fails."""
+        if self.transport.is_connected:
+            return True
+
         await self.transport.connect(self.device)
-        if not self.char_uuid:
-            try:
+        try:
+            if not self.char_uuid:
                 await self.find_characteristics()
-            except PrinterException:
-                await self.transport.disconnect()
-                raise
+            self._reader.reset()
+            await self.transport.start_notification(self.char_uuid, self.notification_handler)
+        except (BLEException, PrinterException):
+            await self.transport.disconnect()
+            raise
         logger.info(f"Successfully connected to {self.device.name}")
         return True
 
@@ -95,45 +142,60 @@ class PrinterClient:
             raise PrinterException("Cannot find bluetooth characteristics.")
 
     async def send_command(self, request_code, data, timeout=10):
-        try:
-            if not self.transport.client or not self.transport.client.is_connected:
-                await self.connect()
-            packet = NiimbotPacket(request_code, data)
-            await self.transport.start_notification(self.char_uuid, self.notification_handler)
-            await self.transport.write(packet.to_bytes(), self.char_uuid)
-            logger.debug(f"Printer command sent - {RequestCodeEnum(request_code).name}")
-            await asyncio.wait_for(self.notification_event.wait(), timeout)  # Wait until the notification event is set
-            response = NiimbotPacket.from_bytes(self.notification_data)
-            await self.transport.stop_notification(self.char_uuid)
-            self.notification_event.clear()  # Reset the event for the next notification
-            return response
-        except asyncio.TimeoutError:
-            logger.error(f"Timeout occurred for request {RequestCodeEnum(request_code).name}")
-        except BLEException as e:
-            logger.error(f"An error occurred: {e}")
+        """Send a command and return the printer's response.
 
-    async def write_raw(self, data):
-        try:
-            if not self.transport.client or not self.transport.client.is_connected:
+        Raises PrinterException if the printer reports an error or does not answer in time, and
+        BLEException if the connection fails.
+        """
+        request_code = RequestCodeEnum(request_code)
+        if request_code == RequestCodeEnum.GET_INFO:
+            expected = {request_code + data[0]}
+        else:
+            expected = RESPONSE_CODES[request_code]
+
+        async with self._command_lock:
+            if not self.transport.is_connected:
                 await self.connect()
-            await self.transport.write(data.to_bytes(), self.char_uuid)
-        except BLEException as e:
-            logger.error(f"An error occurred: {e}")
+
+            response = asyncio.get_running_loop().create_future()
+            # Register before writing: the answer can arrive before write() returns
+            self._pending = (expected | {RESPONSE_NOT_SUPPORTED, RESPONSE_PRINT_ERROR}, response)
+            try:
+                await self.transport.write(NiimbotPacket(request_code, data).to_bytes(), self.char_uuid)
+                logger.debug(f"Printer command sent - {request_code.name}")
+                packet = await asyncio.wait_for(response, timeout)
+            except TimeoutError as e:
+                raise PrinterException(f"Printer did not respond to {request_code.name}") from e
+            finally:
+                self._pending = None
+
+        if packet.type == RESPONSE_NOT_SUPPORTED:
+            raise CommandNotSupported(f"Printer does not support {request_code.name}")
+        if packet.type == RESPONSE_PRINT_ERROR:
+            raise PrinterException(print_error_message(packet.data[0] if packet.data else 0))
+        return packet
+
+    async def write_raw(self, packet):
+        """Send a packet that the printer does not answer.
+
+        This never reconnects: the packets belong to a print job, which does not survive a dropped
+        connection.
+        """
+        await self.transport.write(packet.to_bytes(), self.char_uuid)
 
     async def write_no_notify(self, request_code, data):
-        try:
-            if not self.transport.client or not self.transport.client.is_connected:
-                await self.connect()
-            packet = NiimbotPacket(request_code, data)
-            await self.transport.write(packet.to_bytes(), self.char_uuid)
-        except BLEException as e:
-            logger.error(f"An error occurred: {e}")
+        await self.write_raw(NiimbotPacket(request_code, data))
 
     def notification_handler(self, sender, data):
-        # print(f"Notification from {sender}: {data}")
         logger.trace(f"Notification: {data}")
-        self.notification_data = data
-        self.notification_event.set()
+        for packet in self._reader.feed(data):
+            if self._pending:
+                expected, response = self._pending
+                if packet.type in expected and not response.done():
+                    response.set_result(packet)
+                    continue
+            # Printers also send packets nobody asked for, such as progress while printing
+            logger.debug(f"Ignoring unexpected packet: {packet}")
 
     async def print_image(self, image: Image, density: int = 3, quantity: int = 1, vertical_offset= 0,
                           horizontal_offset = 0):
