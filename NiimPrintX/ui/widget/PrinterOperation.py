@@ -13,6 +13,9 @@ class PrinterOperation:
 
     async def printer_connect(self, model):
         try:
+            if self.printer:
+                await self.printer.disconnect()
+                self.printer = None
             device = await find_device(model)
             self.printer = PrinterClient(device)
             if await self.printer.connect():
@@ -53,5 +56,11 @@ class PrinterOperation:
                 return True, hb
         except Exception as e:
             # print(f"Error {e}")
-            self.printer = None
+            printer, self.printer = self.printer, None
+            if printer:
+                # Release the link, otherwise the printer stops advertising and cannot be found again
+                try:
+                    await printer.disconnect()
+                except Exception:
+                    pass
             return False, {}

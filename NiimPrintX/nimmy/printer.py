@@ -50,6 +50,13 @@ class PrinterClient:
         self.notification_event = asyncio.Event()
         self.notification_data = None
 
+    async def __aenter__(self):
+        await self.connect()
+        return self
+
+    async def __aexit__(self, exc_type, exc_val, exc_tb):
+        await self.disconnect()
+
     async def connect(self):
         """Connect and locate the print characteristic; raises if either step fails."""
         await self.transport.connect(self.device)
@@ -299,11 +306,3 @@ class PrinterClient:
         packet = await self.send_command(RequestCodeEnum.GET_PRINT_STATUS, b"\x01")
         page, progress1, progress2 = struct.unpack(">HBB", packet.data[:4])
         return {"page": page, "progress1": progress1, "progress2": progress2}
-
-    def __del__(self):
-        if self.transport.client.is_connected:
-            loop = asyncio.get_event_loop()
-            if loop.is_running():
-                loop.create_task(self.disconnect())
-            else:
-                loop.run_until_complete(self.disconnect())
