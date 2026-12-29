@@ -30,6 +30,9 @@ app = BUNDLE(
     name="NiimPrintX.app",
     icon=str(ui / "assets" / "icon.icns"),
     bundle_identifier="io.github.labbots.NiimPrintX",
-    # macOS ends programs that use Bluetooth without saying why
-    info_plist={"NSBluetoothAlwaysUsageDescription": "NiimPrintX uses Bluetooth to print on your label printer."},
+    info_plist={
+        "LSMinimumSystemVersion": "14.0",  # Required by Qt
+        # macOS ends programs that use Bluetooth without saying why
+        "NSBluetoothAlwaysUsageDescription": "NiimPrintX uses Bluetooth to print on your label printer.",
+    },
 )

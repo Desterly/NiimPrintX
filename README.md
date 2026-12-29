@@ -22,6 +22,7 @@ It provides both a Command-Line Interface (CLI) and a Graphical User Interface (
 ## Requirements
 To run NiimPrintX, you need to have the following installed:
 
+* Windows 10 or 11, macOS 14 or later, or Linux with glibc 2.34 or later (2.39 on ARM)
 * Python 3.12 to 3.14
 * Poetry for dependency management
 

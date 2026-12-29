@@ -11,7 +11,7 @@ jobs:
   macos:
     strategy:
       matrix:
-        os: [ macos-13, macos-latest ]
+        os: [ macos-26-intel, macos-latest ]
     uses: ./.github/workflows/_build-macos.yaml
     with:
       os: ${{ matrix.os }}
