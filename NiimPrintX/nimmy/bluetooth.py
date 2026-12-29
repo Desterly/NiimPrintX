@@ -7,12 +7,25 @@ from .logger_config import get_logger
 logger = get_logger()
 
 
-async def find_device(device_name_prefix=None):
-    devices = await BleakScanner.discover()
-    for device in devices:
-        if device.name and device.name.lower().startswith(device_name_prefix.lower())  and len(device.metadata['uuids'])==0:
-            return device
-    raise BLEException(f"Failed to find device {device_name_prefix}")
+async def find_device(device_name_prefix):
+    """Return the advertising printer that best matches the model name.
+
+    Some models (the D110 for example) advertise as two devices with the same name: one lists
+    services and one does not. Only the one without services accepts print commands, so it is
+    preferred; a device with services is still used when it is the only match.
+    """
+    prefix = device_name_prefix.lower()
+    discovered = await BleakScanner.discover(return_adv=True)
+
+    candidates = []
+    for device, advertisement in discovered.values():
+        name = (device.name or advertisement.local_name or "").lower()
+        if name.startswith(prefix):
+            candidates.append((len(advertisement.service_uuids) > 0, device))
+
+    if not candidates:
+        raise BLEException(f"Failed to find device {device_name_prefix}")
+    return min(candidates, key=lambda candidate: candidate[0])[1]
 
 
 async def scan_devices(device_name=None):
