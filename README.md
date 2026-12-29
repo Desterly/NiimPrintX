@@ -48,15 +48,19 @@ Get the latest version from the [releases page](https://github.com/Desterly/Niim
 The downloads are not code-signed, so Windows and macOS show a warning the first time you open them.
 
 ### From source
-You need Python 3.12 to 3.14 and [Poetry](https://python-poetry.org/). On Linux, glibc 2.34 or later is required (2.39 on
+You need Python 3.12 to 3.14. On Linux, glibc 2.34 or later is required (2.39 on
 ARM).
 
 ```shell
 git clone https://github.com/Desterly/NiimPrintX.git
 cd NiimPrintX
-poetry install
-poetry run python -m NiimPrintX.ui
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+python -m NiimPrintX.ui
 ```
+
+On macOS and Linux, activate with `source .venv/bin/activate` instead.
 
 ## Using the app
 1. Turn the printer on and close the Niimbot app on your phone, which can keep the connection to itself.
@@ -101,7 +105,7 @@ Labels are saved as `.niim` files. Files from earlier versions still open; check
 Start the app with `-vv` to see what is sent to the printer and what comes back:
 
 ```shell
-poetry run python -m NiimPrintX.ui -vv
+python -m NiimPrintX.ui -vv
 ```
 
 ## Command-Line Interface (CLI)
@@ -168,9 +172,13 @@ The CLI exits with status 1 and prints the reason when a command fails.
 The tests use a fake Bluetooth client, so no printer is needed:
 
 ```shell
-poetry run pytest
-poetry run ruff check .
+pip install -r requirements-dev.txt
+python -m pytest
+ruff check .
 ```
+
+The dependencies are listed in `pyproject.toml`. The first lines of `requirements.txt` and `requirements-dev.txt` show the
+command that updates the exact versions; it needs [uv](https://docs.astral.sh/uv/).
 
 ## Contributing
 Contributions are welcome! Please fork the repository and submit a pull request with your improvements.

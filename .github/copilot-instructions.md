@@ -5,7 +5,6 @@ NiimPrintX is a Python library for interfacing with NiimBot label printers via B
 
 ## Requirements
 - Python 3.12 or later
-- Poetry for dependency management
 
 ## Setup for Testing
 
@@ -19,15 +18,12 @@ sudo apt-get install -y libegl1 libxkbcommon0 libdbus-1-3 libfontconfig1
 ### 2. Install Python Dependencies
 
 ```bash
-# Using pip
-pip install -r requirements.txt
-
-# Or using Poetry (recommended)
-python -m venv venv
-poetry install
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
 ```
 
-**Note:** Both requirements files are generated from `poetry.lock` and work on every platform. `requirements-ci.txt` leaves out the PyInstaller packaging tools.
+`requirements.txt` holds only what the app needs. Both files are generated from `pyproject.toml` and work on every platform.
 
 ### 3. Running the Application
 

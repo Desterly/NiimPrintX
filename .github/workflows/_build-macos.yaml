@@ -28,18 +28,14 @@ jobs:
         with:
           python-version-file: .python-version
 
-      # Into the Python set up above. The runner's own Python, which pipx uses, may be replaced by that step.
-      - name: Install poetry
-        run: python -m pip install poetry
-
       - name: Install dependencies
-        run: poetry install
+        run: python -m pip install -r requirements-dev.txt
 
       - name: Install create-dmg
         run: brew install create-dmg
 
       - name: Package application with PyInstaller
-        run: poetry run pyinstaller spec_files/ui_app/NiimPrintX-mac.spec --noconfirm --clean
+        run: python -m PyInstaller spec_files/ui_app/NiimPrintX-mac.spec --noconfirm --clean
 
       - name: Create DMG package
         if: ${{ inputs.os == 'macos-latest' }}
@@ -50,7 +46,7 @@ jobs:
         run: cd dist && tar -czf NiimPrintX-App-${{ steps.get_tag_name.outputs.VERSION }}-MacOSX-${{ steps.get_architecture.outputs.ARCH }}.tar.gz NiimPrintX.app
 
       - name: Package CLI with PyInstaller
-        run: poetry run pyinstaller spec_files/cli_app/NiimPrintX-mac.spec --noconfirm --clean
+        run: python -m PyInstaller spec_files/cli_app/NiimPrintX-mac.spec --noconfirm --clean
 
       - name: Create CLI compressed file
         run: cd dist && tar -czf NiimPrintX-CLI-${{ steps.get_tag_name.outputs.VERSION }}-MacOSX-${{ steps.get_architecture.outputs.ARCH }}.tar.gz niimprintx
