@@ -10,7 +10,7 @@ from bleak.backends.device import BLEDevice
 from PIL import Image, ImageOps
 
 from .bluetooth import BLETransport
-from .exception import BLEException, CommandNotSupported, PrinterException
+from .exception import BLEException, CommandNotSupported, PrinterException, ResponseTimeout
 from .logger_config import get_logger
 from .packet import NiimbotPacket, PacketReader, packet_to_int
 
@@ -64,9 +64,13 @@ RESPONSE_CODES = {
 
 # Seconds a print job may go without any progress before it is considered failed
 PRINT_STALL_TIMEOUT = 30
+# Seconds to wait for each status answer; some printers never send one
+STATUS_TIMEOUT = 2
 
 RESPONSE_NOT_SUPPORTED = 0x00
 RESPONSE_PRINT_ERROR = 0xDB
+# Sent unasked by the original D11 firmware whenever a label is finished
+NOTIFICATION_PAGE_INDEX = 0xE0
 
 PRINT_ERRORS = {
     0x01: "cover is open",
@@ -98,6 +102,7 @@ class PrinterClient:
         self.transport = BLETransport()
         self._reader = PacketReader()
         self._command_lock = asyncio.Lock()
+        self._page_index = 0  # Last finished label announced by the printer
         # Expected response types and future of the command in flight
         self._pending: tuple[set[int], asyncio.Future[NiimbotPacket]] | None = None
 
@@ -164,7 +169,7 @@ class PrinterClient:
                 logger.debug(f"Printer command sent - {request_code.name}")
                 packet = await asyncio.wait_for(response, timeout)
             except TimeoutError as e:
-                raise PrinterException(f"Printer did not respond to {request_code.name}") from e
+                raise ResponseTimeout(f"Printer did not respond to {request_code.name}") from e
             finally:
                 self._pending = None
 
@@ -188,6 +193,8 @@ class PrinterClient:
     def notification_handler(self, sender, data: bytearray) -> None:
         logger.trace(f"Notification: {data}")
         for packet in self._reader.feed(data):
+            if packet.type == NOTIFICATION_PAGE_INDEX and len(packet.data) == 2:
+                self._page_index = packet_to_int(packet)
             if self._pending:
                 expected, response = self._pending
                 if packet.type in expected and not response.done():
@@ -209,6 +216,7 @@ class PrinterClient:
 
         await self._configure("density", self.set_label_density(density))
         await self._configure("label type", self.set_label_type(1))
+        self._page_index = 0
         await self.start_print()
         try:
             await self.start_page_print()
@@ -250,7 +258,11 @@ class PrinterClient:
         last_status = None
         deadline = time.monotonic() + PRINT_STALL_TIMEOUT
         while True:
-            status = await self.get_print_status()
+            try:
+                status = await self.get_print_status()
+            except (CommandNotSupported, ResponseTimeout):
+                # The original D11 firmware announces finished labels instead of answering
+                status = {"page": self._page_index}
             if status["page"] >= quantity:
                 return
             if status != last_status:
@@ -415,7 +427,7 @@ class PrinterClient:
         return bool(packet.data[0])
 
     async def get_print_status(self) -> dict[str, int]:
-        packet = await self.send_command(RequestCodeEnum.GET_PRINT_STATUS, b"\x01")
+        packet = await self.send_command(RequestCodeEnum.GET_PRINT_STATUS, b"\x01", STATUS_TIMEOUT)
         # Longer responses carry an error code
         if len(packet.data) == 10 and packet.data[6]:
             raise PrinterException(print_error_message(packet.data[6]))

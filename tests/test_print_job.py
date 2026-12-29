@@ -111,3 +111,22 @@ async def test_lost_connection_fails_the_job(job, monkeypatch):
     monkeypatch.setattr(client, "write_raw", drop_then_write)
     with pytest.raises(BLEException, match="not connected"):
         await client.print_image(label())
+
+
+@pytest.mark.parametrize("answers", [True, False], ids=["not-supported", "silent"])
+async def test_old_d11_reports_finished_labels_itself(job, monkeypatch, answers):
+    client, fake = job
+    monkeypatch.setattr(printer_module, "STATUS_TIMEOUT", 0.01)
+
+    def respond(data):
+        replies = fake(data)
+        if data[2] == RequestCodeEnum.GET_PRINT_STATUS:
+            fake.pages = min(fake.pages, 2)
+            page = NiimbotPacket(0xE0, fake.pages.to_bytes(2, "big")).to_bytes()
+            return [page, NiimbotPacket(0x00, b"\x00").to_bytes()] if answers else [page]
+        return replies
+
+    client.transport.client.responder = respond
+    await client.print_image(label(), quantity=2)
+    assert fake.types().count(RequestCodeEnum.GET_PRINT_STATUS) == 2
+    assert fake.types()[-1] == RequestCodeEnum.END_PRINT
