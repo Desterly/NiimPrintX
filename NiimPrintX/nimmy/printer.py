@@ -124,7 +124,7 @@ class PrinterClient:
                 await self.find_characteristics()
             self._reader.reset()
             await self.transport.start_notification(self.char_uuid, self.notification_handler)
-        except (BLEException, PrinterException):
+        except BaseException:  # Also when cancelled: nobody else knows about this connection yet
             await self.transport.disconnect()
             raise
         logger.info(f"Successfully connected to {self.device.name}")

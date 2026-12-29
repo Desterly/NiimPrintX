@@ -785,6 +785,9 @@ class MainWindow(QMainWindow):
         (data_folder() / "session-path.txt").write_text(str(self.path or ""), encoding="utf-8")
 
     def closeEvent(self, event) -> None:
+        if self.service.state == printer_service.PRINTING and not self._may_stop_printing():
+            event.ignore()
+            return
         # With the session kept, nothing is lost and there is no reason to ask
         if not self.settings.reopen_last and not self._may_discard():
             event.ignore()
@@ -798,8 +801,15 @@ class MainWindow(QMainWindow):
                     return
         self.settings.geometry = bytes(self.saveGeometry().toBase64()).decode("ascii")
         self.settings.save()
+        self.hide()  # Disconnecting can take a moment
         self.service.close()
         event.accept()
+
+    def _may_stop_printing(self) -> bool:
+        buttons = QMessageBox.StandardButton
+        question = "The printer is still working. Quit and stop printing?"
+        answer = QMessageBox.question(self, "Stop printing?", question, buttons.Yes | buttons.No, buttons.No)
+        return answer == buttons.Yes
 
     # Dropping files on the window
 

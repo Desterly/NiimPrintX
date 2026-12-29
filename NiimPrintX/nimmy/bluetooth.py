@@ -1,5 +1,6 @@
+import asyncio
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 
 from bleak import BleakClient, BleakScanner
 from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -90,6 +91,10 @@ class BLETransport:
             await self.client.connect()
         except (BleakError, OSError) as e:  # OSError includes TimeoutError
             raise BLEException(f"Failed to connect to {device}: {e or type(e).__name__}") from e
+        except asyncio.CancelledError:
+            with suppress(Exception):
+                await self.client.disconnect()
+            raise
         logger.info(f"Connected to {device}")
 
     async def disconnect(self) -> None:

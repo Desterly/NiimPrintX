@@ -1,3 +1,4 @@
+import asyncio
 import time
 from types import SimpleNamespace
 
@@ -140,4 +141,44 @@ def test_close_releases_the_printer(service):
     service.service.connect_to("d11")
     wait_for(lambda: "connected" in service.log)
     service.service.close()
+    assert not service.clients[0].is_connected
+
+
+def closing_time(service):
+    start = time.monotonic()
+    service.service.close()
+    return time.monotonic() - start
+
+
+def test_close_does_not_wait_for_a_scan(service, monkeypatch):
+    async def endless_scan(model):
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr(printer_service, "find_device", endless_scan)
+    service.service.connect_to("d11")
+    service.service.connect_to("d11")  # Waits behind the first one
+    wait_for(lambda: "connecting" in service.log)
+    assert closing_time(service) < 1
+
+
+def test_close_disconnects_while_the_printer_does_not_answer(service, monkeypatch):
+    service.service.connect_to("d11")
+    wait_for(lambda: "connected" in service.log)
+    client = service.clients[0]
+    client.responder = lambda data: []
+    before = len(client.written)
+    service.service.print_pages("d11", [Image.new("L", (96, 4), 255)], 1, 3)
+    wait_for(lambda: len(client.written) > before)
+    assert closing_time(service) < 1
+    assert not client.is_connected
+
+
+def test_close_during_connecting_releases_the_link(service, fake_bleak, monkeypatch):
+    async def slow_subscribe(self, char, handler):
+        await asyncio.sleep(60)
+
+    monkeypatch.setattr(fake_bleak, "start_notify", slow_subscribe)
+    service.service.connect_to("d11")
+    wait_for(lambda: service.clients and service.clients[0].is_connected)
+    assert closing_time(service) < 1
     assert not service.clients[0].is_connected

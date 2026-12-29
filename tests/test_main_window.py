@@ -369,3 +369,13 @@ def test_justify_edge_to_edge(window):
 
     window.properties.align_buttons["justify"].click()
     assert (item.data_item.x, item.data_item.span) == (0, 40)
+
+
+def test_closing_while_printing_asks_first(window, monkeypatch):
+    window.service.state = "printing"
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.No)
+    assert not window.close()
+    assert ("close",) not in window.service.calls
+    monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes)
+    assert window.close()
+    assert window.service.calls[-1] == ("close",)

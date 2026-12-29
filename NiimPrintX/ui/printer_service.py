@@ -25,6 +25,7 @@ class PrinterService(QObject):
     printed = Signal(object)  # The tag given to print_pages
 
     HEARTBEAT_SECONDS = 5
+    CLOSE_SECONDS = 8
 
     def __init__(self, parent: QObject | None = None):
         super().__init__(parent)
@@ -34,6 +35,7 @@ class PrinterService(QObject):
         self._heartbeat: asyncio.Task | None = None
         self._loop = asyncio.new_event_loop()
         self._lock = asyncio.Lock()
+        self._tasks: set[asyncio.Task] = set()  # Running and waiting operations
         self._thread = threading.Thread(target=self._run, name="printer", daemon=True)
         self._thread.start()
 
@@ -58,9 +60,9 @@ class PrinterService(QObject):
         if not self._thread.is_alive():
             return
         try:
-            asyncio.run_coroutine_threadsafe(self._shut_down(), self._loop).result(timeout=5)
+            asyncio.run_coroutine_threadsafe(self._shut_down(), self._loop).result(timeout=self.CLOSE_SECONDS)
         except Exception as e:  # Closing must always succeed
-            logger.debug(f"Printer did not disconnect cleanly: {e!r}")
+            logger.warning(f"Printer did not disconnect cleanly: {e!r}")
         self._loop.call_soon_threadsafe(self._loop.stop)
         self._thread.join(timeout=2)
 
@@ -70,6 +72,15 @@ class PrinterService(QObject):
     # Everything below runs in the printer thread
 
     async def _guard(self, coroutine: Coroutine) -> None:
+        task = asyncio.current_task()
+        self._tasks.add(task)
+        try:
+            await self._run_guarded(coroutine)
+        finally:
+            coroutine.close()  # Without effect unless it was cancelled before it started
+            self._tasks.discard(task)
+
+    async def _run_guarded(self, coroutine: Coroutine) -> None:
         async with self._lock:
             try:
                 await coroutine
@@ -153,5 +164,9 @@ class PrinterService(QObject):
             await asyncio.sleep(self.HEARTBEAT_SECONDS)
 
     async def _shut_down(self) -> None:
-        async with self._lock:
-            await self._drop()
+        # Do not wait for a scan, a connection attempt or a slow answer
+        tasks = [task for task in (*self._tasks, self._heartbeat) if task]
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        await self._drop()
