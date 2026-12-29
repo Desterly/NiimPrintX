@@ -5,25 +5,15 @@ NiimPrintX is a Python library for interfacing with NiimBot label printers via B
 
 ## Requirements
 - Python 3.12 or later
-- ImageMagick library
 - Poetry for dependency management
 
 ## Setup for Testing
 
 ### 1. Install System Dependencies
 
-**Linux (Ubuntu/Debian):**
+Windows and macOS need nothing extra. On Linux, Qt needs a few libraries:
 ```bash
-sudo apt-get update
-sudo apt-get install -y imagemagick libmagickwand-dev python3-tk xvfb libcairo2-dev pkg-config
-```
-
-**macOS:**
-```bash
-brew install libffi glib gobject-introspection cairo pkg-config imagemagick
-export PKG_CONFIG_PATH="/usr/local/opt/libffi/lib/pkgconfig"
-export LDFLAGS="-L/usr/local/opt/libffi/lib"
-export CFLAGS="-I/usr/local/opt/libffi/include"
+sudo apt-get install -y libegl1 libxkbcommon0 libdbus-1-3 libfontconfig1
 ```
 
 ### 2. Install Python Dependencies
@@ -59,20 +49,15 @@ python -m NiimPrintX.cli info -m d110
 
 ### UI Testing (Headless Environment)
 
-For GUI testing in CI/CD or headless environments:
+The GUI tests run without a screen. To start the GUI itself that way:
 
 ```bash
-# Start virtual display
-Xvfb :99 -screen 0 1024x768x24 &
-export DISPLAY=:99
-
-# Run the UI
-python -m NiimPrintX.ui
+QT_QPA_PLATFORM=offscreen python -m NiimPrintX.ui
 ```
 
 ### Unit Tests
 
-The backend tests use a fake Bluetooth client, so no printer is needed:
+The tests use a fake Bluetooth client, so no printer is needed:
 
 ```bash
 python -m pytest
@@ -81,7 +66,6 @@ python -m pytest
 ### Linting
 
 ```bash
-# The GUI is excluded for now, see [tool.ruff] in pyproject.toml
 ruff check .
 ruff format .
 ```
@@ -104,65 +88,17 @@ Use CodeQL for security analysis:
 ## Key Modules
 
 ### UI Components
-- `NiimPrintX/ui/main.py` - Main application window
-- `NiimPrintX/ui/widget/TextTab.py` - Text input tab
-- `NiimPrintX/ui/widget/TextOperation.py` - Text rendering operations
-- `NiimPrintX/ui/widget/PrintOption.py` - Print settings
+- `NiimPrintX/ui/main_window.py` - Main window
+- `NiimPrintX/ui/canvas.py` - The roll with the label being edited
+- `NiimPrintX/ui/document.py` - Label data and `.niim` files, in millimetres
+- `NiimPrintX/ui/render.py` - Drawing for the screen and the printer
+- `NiimPrintX/ui/printer_service.py` - Runs the printer client in its own thread
 
 ### CLI Components
 - `NiimPrintX/cli/__main__.py` - CLI entry point
 
 ### Printer Interface
 - `NiimPrintX/nimmy/printer.py` - Printer communication
-
-## Testing Multi-line Text Feature
-
-```python
-import tkinter as tk
-from NiimPrintX.ui.main import LabelPrinterApp
-
-# Create app
-app = LabelPrinterApp()
-app.load_resources()
-
-# Access text tab
-text_tab = app.text_tab
-
-# Test multi-line input
-multi_line_text = "Line 1\nLine 2\nLine 3"
-text_tab.content_entry.delete("1.0", tk.END)
-text_tab.content_entry.insert("1.0", multi_line_text)
-
-# Add to canvas
-text_tab.add_button.invoke()
-
-# Verify
-assert len(app.app_config.text_items) > 0
-```
-
-## Common Issues
-
-### Missing tkinter
-```bash
-sudo apt-get install python3-tk  # Linux
-# tkinter is included with Python on macOS/Windows
-```
-
-### Missing ImageMagick
-```bash
-# Linux
-sudo apt-get install imagemagick libmagickwand-dev
-
-# macOS
-brew install imagemagick
-```
-
-### Display not available (for testing)
-```bash
-# Use Xvfb for headless testing
-Xvfb :99 -screen 0 1024x768x24 &
-export DISPLAY=:99
-```
 
 ## CI/CD Integration
 

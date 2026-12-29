@@ -23,14 +23,11 @@ It provides both a Command-Line Interface (CLI) and a Graphical User Interface (
 To run NiimPrintX, you need to have the following installed:
 
 * Python 3.12 to 3.14
-* ImageMagick library
 * Poetry for dependency management
 
 
 ## Installation
 To install NiimPrintX, follow these steps:
-
-* Ensure that ImageMagick is installed and properly configured on your system. You can download it from [here](https://imagemagick.org/script/download.php).
 
 Clone the repository:
 
@@ -44,19 +41,6 @@ Install the necessary dependencies using Poetry:
 python -m venv venv
 poetry install
 ```
-
-### Note:
-MacOS specific setup for local development
-
-```shell
-brew install libffi
-brew install glib gobject-introspection cairo pkg-config
-
-export PKG_CONFIG_PATH="/usr/local/opt/libffi/lib/pkgconfig"
-export LDFLAGS="-L/usr/local/opt/libffi/lib"
-export CFLAGS="-I/usr/local/opt/libffi/include"
-```
-
 
 ## Usage
 NiimPrintX provides both CLI and GUI applications to use the printer.
@@ -118,14 +102,27 @@ python -m NiimPrintX.cli info -m d110
 The CLI exits with status 1 and prints the reason when a command fails.
 
 ### Graphical User Interface (GUI)
-The GUI application allows users to design labels based on the label device and label size. Simply run the GUI application:
+Design labels on screen and print them:
 
 ```shell
 python -m NiimPrintX.ui
 ```
 
+* The label is shown on a roll next to its neighbours. Click the dashed outline, or press the plus button, to add
+  another label to the same file.
+* Click text or a picture to change it below the label. Drag it to move it, or drag its corner to resize it. The dashed
+  frame marks the area that prints reliably.
+* **Print again** lists the labels printed last. Click one to open it, or its printer symbol to print it.
+* The button next to the settings switches between light, dark and the system's appearance.
+* If prints land off center, enter a correction under **Settings > Print position**.
+
+Shortcuts: arrow keys move the selection by one dot (with Shift by eight), Ctrl+D duplicates it, Page Up and Page Down
+switch labels, Ctrl+P prints.
+
+Files are saved as `.niim`. Files from version 0.1 can still be opened.
+
 ## Development
-The backend tests use a fake Bluetooth client, so no printer is needed:
+The tests use a fake Bluetooth client, so no printer is needed:
 
 ```shell
 poetry run pytest

@@ -5,6 +5,7 @@ from loguru import logger
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
+from NiimPrintX.ui.icon_picker import ICON_FOLDER
 from NiimPrintX.ui.main_window import MainWindow
 from NiimPrintX.ui.printer_service import PrinterService
 from NiimPrintX.ui.settings import Settings
@@ -17,7 +18,7 @@ def main() -> int:
     app.setApplicationName("NiimPrintX")
     app.setDesktopFileName("io.github.labbots.NiimPrintX")
     app.setStyle("Fusion")
-    app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent / "assets" / "icon.ico")))
+    app.setWindowIcon(QIcon(str(ICON_FOLDER.parent / "assets" / "icon.ico")))
 
     window = MainWindow(Settings.load(), PrinterService())
     files = app.arguments()[1:]
