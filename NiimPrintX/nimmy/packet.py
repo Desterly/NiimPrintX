@@ -1,4 +1,9 @@
-from devtools import debug
+from .exception import PrinterException
+
+HEAD = b"\x55\x55"
+TAIL = b"\xaa\xaa"
+# head + type + length + checksum + tail
+OVERHEAD = len(HEAD) + 1 + 1 + 1 + len(TAIL)
 
 
 def packet_to_int(x):
@@ -12,26 +17,27 @@ class NiimbotPacket:
 
     @classmethod
     def from_bytes(cls, pkt):
-        assert pkt[:2] == b"\x55\x55"
-        assert pkt[-2:] == b"\xaa\xaa"
-        type_ = pkt[2]
-        len_ = pkt[3]
-        data = pkt[4 : 4 + len_]
+        """Decode exactly one packet, raising PrinterException if it is malformed."""
+        pkt = bytes(pkt)
+        if len(pkt) < OVERHEAD or len(pkt) != OVERHEAD + pkt[3]:
+            raise PrinterException(f"Invalid packet length: {pkt.hex()}")
+        if not (pkt.startswith(HEAD) and pkt.endswith(TAIL)):
+            raise PrinterException(f"Invalid packet framing: {pkt.hex()}")
 
-        checksum = type_ ^ len_
-        for i in data:
-            checksum ^= i
-        assert checksum == pkt[-3]
+        packet = cls(pkt[2], pkt[4:-3])
+        if packet.checksum != pkt[-3]:
+            raise PrinterException(f"Invalid packet checksum: {pkt.hex()}")
+        return packet
 
-        return cls(type_, data)
-
-    def to_bytes(self):
+    @property
+    def checksum(self):
         checksum = self.type ^ len(self.data)
         for i in self.data:
             checksum ^= i
-        return bytes(
-            (0x55, 0x55, self.type, len(self.data), *self.data, checksum, 0xAA, 0xAA)
-        )
+        return checksum
+
+    def to_bytes(self):
+        return bytes((*HEAD, self.type, len(self.data), *self.data, self.checksum, *TAIL))
 
     def __repr__(self):
         return f"<NiimbotPacket type={self.type} data={self.data}>"
