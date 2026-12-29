@@ -29,10 +29,7 @@ export CFLAGS="-I/usr/local/opt/libffi/include"
 ### 2. Install Python Dependencies
 
 ```bash
-# Using pip (Linux/CI)
-pip install -r requirements-ci.txt
-
-# Using pip (macOS - includes pyobjc packages)
+# Using pip
 pip install -r requirements.txt
 
 # Or using Poetry (recommended)
@@ -40,7 +37,7 @@ python -m venv venv
 poetry install
 ```
 
-**Note:** `requirements.txt` includes macOS-specific packages (pyobjc-*) which will fail on Linux. Use `requirements-ci.txt` for Linux/CI environments.
+**Note:** Both requirements files are generated from `poetry.lock` and work on every platform. `requirements-ci.txt` leaves out the PyInstaller packaging tools.
 
 ### 3. Running the Application
 
