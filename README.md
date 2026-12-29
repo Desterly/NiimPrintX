@@ -1,55 +1,114 @@
 <h1 align="center">NiimPrintX</h1>
 <p align="center">
-<a href="https://github.com/labbots/NiimPrintX/releases"><img src="https://img.shields.io/github/release/labbots/NiimPrintX.svg?style=for-the-badge" alt="Latest Release"></a>
-<a href="https://github.com/labbots/NiimPrintX/actions/workflows/tag.yaml"><img alt="GitHub Actions Workflow Status" src="https://img.shields.io/github/actions/workflow/status/labbots/NiimPrintX/tag.yaml?style=for-the-badge"></a>
-<a href="https://github.com/labbots/NiimPrintX/commits/main/"><img alt="GitHub commits since latest release" src="https://img.shields.io/github/commits-since/labbots/NiimPrintX/latest?style=for-the-badge"></a>
+<a href="https://github.com/Desterly/NiimPrintX/releases"><img src="https://img.shields.io/github/release/Desterly/NiimPrintX.svg?style=for-the-badge" alt="Latest Release"></a>
+<a href="https://github.com/Desterly/NiimPrintX/actions/workflows/tag.yaml"><img alt="Release build status" src="https://img.shields.io/github/actions/workflow/status/Desterly/NiimPrintX/tag.yaml?style=for-the-badge"></a>
+<a href="https://github.com/Desterly/NiimPrintX/commits/main/"><img alt="Commits since latest release" src="https://img.shields.io/github/commits-since/Desterly/NiimPrintX/latest?style=for-the-badge"></a>
 </p>
 
+Design labels and print them on NiimBot label printers over Bluetooth, from Windows, macOS or Linux. There is a desktop
+app and a command line version, and neither needs an account or the phone app.
 
-![NiimPrintX](docs/assets/NiimPrintX.gif)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/main-window-dark.png">
+  <img alt="The main window with a label being edited, the print settings and recently printed labels" src="docs/assets/main-window-light.png" width="760">
+</picture>
 
-NiimPrintX is a Python library designed to seamlessly interface with NiimBot label printers via Bluetooth. 
-It provides both a Command-Line Interface (CLI) and a Graphical User Interface (GUI) for users to design and print labels efficiently.
+## Features
+* **What you see is what prints:** the label is drawn dot for dot at the resolution of the printer, with the area that
+  prints reliably marked.
+* **Text, icons and pictures:** any installed font, more than 170 built-in icons, and your own images.
+* **Several labels in one file**, printed one by one or all at once.
+* **Labels for cutting:** spread words over equal pieces, with lines on screen that show where to cut.
+* **Print again:** the last labels you printed are one click away.
+* **Remembers your setup:** printer, label size, font, print position and the label you were working on.
+* **Light and dark appearance**, or whichever your system uses.
 
-## Key Features
-* **Cross-Platform Compatibility:** NiimPrintX works on Windows, macOS, and Linux, ensuring broad usability.
-* **Bluetooth Connectivity:** Effortlessly connect to your NiimBot label printers via Bluetooth.
-* **Comprehensive Model Support:** Compatible with multiple NiimBot printer models (D11, B21, B1, D110, B18).
-* **Dual Interface Options:** Provides both Command-Line Interface (CLI) and Graphical User Interface (GUI) to suit different user preferences.
-* **Custom Label Design:** The GUI app enables users to design labels tailored to specific devices and label sizes.
-* **Advanced Print Settings:** Customize print density, quantity, and image rotation for precise label printing.
+## Supported printers
 
-## Requirements
-To run NiimPrintX, you need to have the following installed:
+| Model | App | Command line |
+|---|---|---|
+| D11, D110, D11_H, B18 | Yes | Yes |
+| D101 | Yes | No |
+| B1, B21 | No | Yes |
 
-* Windows 10 or 11, macOS 14 or later, or Linux with glibc 2.34 or later (2.39 on ARM)
-* Python 3.12 to 3.14
-* Poetry for dependency management
+Printing was tested on a D11. The other models have not been tested with this version, so reports are welcome.
 
+## Install
 
-## Installation
-To install NiimPrintX, follow these steps:
+### Download
+Get the latest version from the [releases page](https://github.com/Desterly/NiimPrintX/releases). It includes everything it needs.
 
-Clone the repository:
+| System | App | Command line |
+|---|---|---|
+| Windows 10 or 11 | `NiimPrintX-App-…-Windows-X64.zip` | `NiimPrintX-CLI-…-Windows-X64.zip` |
+| macOS 14 or later, Apple Silicon | `NiimPrintX-Installer-…-arm64.dmg` | `NiimPrintX-CLI-…-arm64.tar.gz` |
+| macOS 14 or later, Intel | `NiimPrintX-App-…-x86_64.tar.gz` | `NiimPrintX-CLI-…-x86_64.tar.gz` |
+| Linux, Ubuntu 24.04 or newer | `NiimPrintX-App-…-Linux-x86_64.tar.gz` | `NiimPrintX-CLI-…-Linux-x86_64.tar.gz` |
+
+The downloads are not code-signed, so Windows and macOS show a warning the first time you open them.
+
+### From source
+You need Python 3.12 to 3.14 and [Poetry](https://python-poetry.org/). On Linux, glibc 2.34 or later is required (2.39 on
+ARM).
 
 ```shell
-git clone https://github.com/labbots/NiimPrintX.git
+git clone https://github.com/Desterly/NiimPrintX.git
 cd NiimPrintX
+poetry install
+poetry run python -m NiimPrintX.ui
 ```
-Install the necessary dependencies using Poetry:
+
+## Using the app
+1. Turn the printer on and close the Niimbot app on your phone, which can keep the connection to itself.
+2. Choose your printer and label size, then click **Connect**.
+3. Click the text to change it, and press **Print label**.
+
+* **Editing:** drag things to move them, or drag their corner to resize them. **Fit** makes the selected text or picture as
+  large as the safe area allows.
+* **More labels:** the plus button adds a copy of the label next to it on the roll.
+* **Print again:** click a label to open it, or its printer symbol to print it.
+* **Appearance:** the button next to the settings switches between light, dark and your system's choice.
+* **Prints land off center?** Go to **Settings > Print position**, print the test label and enter the correction.
+
+### Several pieces from one label
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/cutting-dark.png">
+  <img alt="The words #21, #22 and #23 centered in three equal parts, with dashed cut lines between them" src="docs/assets/cutting-light.png" width="760">
+</picture>
+
+Type `#21 #22 #23` and press **Justify for cutting** to center each part in an equal piece of the label. The dashed lines
+show where to cut and are not printed. To keep words such as `Bin 1` together, separate the parts with a tab or two spaces.
+
+Without cutting, **Justify** spreads the words from edge to edge.
+
+### Shortcuts
+
+| Keys | |
+|---|---|
+| Arrow keys, with Shift | Move the selection by one dot, or by eight |
+| Ctrl+D, Delete | Duplicate, remove |
+| Ctrl+Z, Ctrl+Y | Undo, redo |
+| Ctrl+B, Ctrl+I, Ctrl+U | Bold, italic, underline |
+| Ctrl+J, Ctrl+Shift+J | Justify, justify for cutting |
+| Page Up, Page Down | Previous, next label |
+| Ctrl+P | Print |
+
+### Files
+Labels are saved as `.niim` files. Files from earlier versions still open; check the text size before you print them.
+
+### If something goes wrong
+Start the app with `-vv` to see what is sent to the printer and what comes back:
 
 ```shell
-python -m venv venv
-poetry install
+poetry run python -m NiimPrintX.ui -vv
 ```
 
-## Usage
-NiimPrintX provides both CLI and GUI applications to use the printer.
+## Command-Line Interface (CLI)
+Prints image files and reads information from the printer. The downloadable version is called `niimprintx`; from source,
+use `python -m NiimPrintX.cli`.
 
-### Command-Line Interface (CLI)
-The CLI allows you to print images and get information about the printer models.
-
-#### General CLI Usage
+### General CLI Usage
 ```shell
 Usage: python -m NiimPrintX.cli [OPTIONS] COMMAND [ARGS]...
 
@@ -62,7 +121,7 @@ Commands:
   info
   print
 ```
-#### Print Command
+### Print Command
 ```shell
 Usage: python -m NiimPrintX.cli print [OPTIONS]
 
@@ -83,7 +142,10 @@ Options:
 python -m NiimPrintX.cli print -m d110 -d 3 -n 1 -r 90 -i path/to/image.png
 ```
 
-#### Info Command
+Images are printed at their own size: 8 pixels per millimetre, or 12 on the D11_H. The D11 and D110 print at most 96
+pixels across, the D11_H 144.
+
+### Info Command
 
 ```shell
 Usage: python -m NiimPrintX.cli info [OPTIONS]
@@ -102,31 +164,6 @@ python -m NiimPrintX.cli info -m d110
 
 The CLI exits with status 1 and prints the reason when a command fails.
 
-### Graphical User Interface (GUI)
-Design labels on screen and print them:
-
-```shell
-python -m NiimPrintX.ui
-```
-
-* The label is shown on a roll next to its neighbours. Click the dashed outline, or press the plus button, to add
-  another label to the same file.
-* Click text or a picture to change it below the label. Drag it to move it, or drag its corner to resize it. The dashed
-  frame marks the area that prints reliably.
-* Justify spreads the words of a text from edge to edge. The button next to it centers them in equal parts instead, with
-  dashed lines on screen where to cut: type `#21 #22 #23` for three pieces. To keep words together, separate the blocks
-  with a tab or two spaces.
-* **Print again** lists the labels printed last. Click one to open it, or its printer symbol to print it.
-* The button next to the settings switches between light, dark and the system's appearance.
-* If prints land off center, enter a correction under **Settings > Print position**.
-
-Shortcuts: arrow keys move the selection by one dot (with Shift by eight), Ctrl+D duplicates it, Page Up and Page Down
-switch labels, Ctrl+P prints.
-
-If something goes wrong with the printer, start with `-vv` to see what is sent and received.
-
-Files are saved as `.niim`. Files from version 0.1 can still be opened.
-
 ## Development
 The tests use a fake Bluetooth client, so no printer is needed:
 
@@ -139,6 +176,9 @@ poetry run ruff check .
 Contributions are welcome! Please fork the repository and submit a pull request with your improvements.
 
 ## Credits
+NiimPrintX was created by [labbots](https://github.com/labbots/NiimPrintX); this version continues that work. The printer
+protocol was checked against [niimbluelib](https://github.com/MultiMote/niimbluelib).
+
 * Icons made by [Dave Gandy](https://www.flaticon.com/authors/dave-gandy) from [www.flaticon.com](https://www.flaticon.com/)
 * Icons made by [Pixel perfect](https://www.flaticon.com/authors/pixel-perfect) from [www.flaticon.com](https://www.flaticon.com/)
 * Icons made by [Freepik](https://www.freepik.com) from [www.flaticon.com](https://www.flaticon.com/)
