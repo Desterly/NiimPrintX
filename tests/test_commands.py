@@ -108,3 +108,8 @@ async def test_rfid(printer, extra):
 async def test_rfid_without_tag(printer):
     reply_with(printer, raw(0x1B, b"\x00"))
     assert await printer.get_rfid() is None
+
+
+async def test_text_serial_number_is_decoded(printer):
+    reply_with(printer, raw(0x4B, bytes.fromhex("46393139303132373737")))
+    assert await printer.get_info(InfoEnum.DEVICESERIAL) == "F919012777"

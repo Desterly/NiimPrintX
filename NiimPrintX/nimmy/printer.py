@@ -313,6 +313,9 @@ class PrinterClient:
 
         match key:
             case InfoEnum.DEVICESERIAL:
+                # Most printers send the serial as text, some older ones as a few raw bytes
+                if len(response.data) >= 8 and response.data.isascii():
+                    return response.data.decode("ascii").strip("\x00 ")
                 return response.data.hex()
             case InfoEnum.SOFTVERSION:
                 return packet_to_int(response) / 100
