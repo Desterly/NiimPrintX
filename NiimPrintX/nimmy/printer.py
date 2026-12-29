@@ -224,6 +224,12 @@ class PrinterClient:
         await self.end_print()
 
     def _encode_image(self, image: Image, vertical_offset=0, horizontal_offset=0):
+        # Transparent areas are blank label, not black
+        if image.has_transparency_data:
+            image = image.convert("RGBA")
+            background = Image.new("RGBA", image.size, "white")
+            image = Image.alpha_composite(background, image)
+
         # Convert the image to monochrome
         img = ImageOps.invert(image.convert("L")).convert("1")
 

@@ -40,3 +40,9 @@ def test_negative_offsets_crop():
 def test_offset_larger_than_the_image_is_rejected():
     with pytest.raises(PrinterException, match="offset"):
         rows(label(8, 8), vertical_offset=-8)
+
+
+def test_transparency_prints_as_white():
+    image = Image.new("RGBA", (8, 1), (0, 0, 0, 0))
+    image.putpixel((0, 0), (0, 0, 0, 255))
+    assert rows(image) == ["80"]
