@@ -3,11 +3,10 @@ import click
 from PIL import Image
 from NiimPrintX.nimmy.bluetooth import find_device
 from NiimPrintX.nimmy.printer import PrinterClient, InfoEnum
-from NiimPrintX.nimmy.logger_config import setup_logger, get_logger, logger_enable
+from NiimPrintX.nimmy.logger_config import setup_logger, get_logger
 from NiimPrintX.nimmy.helper import print_info, print_error, print_success
 
 
-setup_logger()
 logger = get_logger()
 
 
@@ -17,14 +16,13 @@ logger = get_logger()
     "--verbose",
     count=True,
     default=0,
-    help="Enable verbose logging",
+    help="Log more and write nimmy.log; repeat for more detail (-vv, -vvv)",
 )
 @click.pass_context
 def niimbot_cli(ctx, verbose):
     ctx.ensure_object(dict)
     ctx.obj['VERBOSE'] = verbose
-    setup_logger()
-    logger_enable(verbose)
+    setup_logger(verbose)
 
 
 @niimbot_cli.command("print")

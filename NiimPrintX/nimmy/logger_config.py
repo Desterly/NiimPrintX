@@ -1,14 +1,8 @@
 import sys
 from loguru import logger
 
-
-
-def setup_logger():
-    logger.remove()
-    default_level = "INFO"
-    logger.add(sys.stderr, colorize=True, format="<blue>{time}</blue> | <level>{level}</level> | {message}",
-               level=default_level)
-    logger.add("nimmy.log", rotation="100 MB", compression="zip", level=default_level)
+LOG_FORMAT = "<blue>{time}</blue> | <level>{level}</level> | {message}"
+LOG_FILE = "nimmy.log"
 
 
 # | Level name | Severity value | Logger method     |
@@ -21,20 +15,15 @@ def setup_logger():
 # | ERROR      | 40             | logger.error()    |
 # | CRITICAL   | 50             | logger.critical() |
 # ---------------------------------------------------
-def logger_enable(verbose: int):
-    # Mapping verbosity level to Loguru levels
-    levels = {0: "INFO", 1: "INFO", 2: "DEBUG", 3: "TRACE"}
-    new_level = levels.get(verbose, "DEBUG")
+def setup_logger(verbose: int = 0):
+    """Log warnings to stderr; with -v, -vv or -vvv log more and also write a log file."""
+    levels = {0: "WARNING", 1: "INFO", 2: "DEBUG"}
+    level = levels.get(verbose, "TRACE")
 
-    # Iterate over all handlers and update the level
-    for handler_id in list(logger._core.handlers):
-        logger.remove(handler_id)
-
-    if verbose != 0:
-        # Re-adding handlers with new levels
-        logger.add(sys.stdout, colorize=True, format="<blue>{time}</blue> | <level>{level}</level> | {message}",
-                   level=new_level)
-        logger.add("nimmy.log", rotation="100 MB", compression="zip", level=new_level)
+    logger.remove()
+    logger.add(sys.stderr, format=LOG_FORMAT, level=level)
+    if verbose:
+        logger.add(LOG_FILE, rotation="100 MB", compression="zip", level=level)
 
 
 def get_logger():
