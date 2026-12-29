@@ -27,7 +27,7 @@ class Theme:
 
 
 LIGHT = Theme(False, "#F7F9FA", "#FFFFFF", "#172026", "#51626D", "#C2CDD4", "#BCCAD3", "#B3205A", "#FBE3E0", "#7A1C12")
-DARK = Theme(True, "#20292F", "#2A353D", "#E8EEF1", "#A9B8C1", "#4A5A65", "#3C4C57", "#C72E69", "#5A2621", "#FFDAD4")
+DARK = Theme(True, "#20292F", "#303D46", "#E8EEF1", "#A9B8C1", "#4A5A65", "#3C4C57", "#C72E69", "#5A2621", "#FFDAD4")
 
 _SCHEMES = {
     "system": Qt.ColorScheme.Unknown,
@@ -99,6 +99,12 @@ def _style_sheet(theme: Theme) -> str:
     #recentStrip {{ border-top: 1px solid {theme.line}; }}
     QToolButton[thumbnail="true"] {{ background: white; border: 1px solid {theme.line}; padding: 2px; }}
     QToolButton[thumbnail="true"]:hover, QToolButton[thumbnail="true"]:focus {{ border-color: {theme.accent}; }}
+    QRadioButton::indicator {{
+        width: 11px; height: 11px; border: 1px solid {theme.muted}; border-radius: 6px; background: {theme.field};
+    }}
+    QRadioButton::indicator:checked {{
+        width: 5px; height: 5px; border: 4px solid {theme.accent}; background: white;
+    }}
     #icons {{ background: white; }}
     #icons::item:hover {{ background: #E3EAEE; }}
     #icons::item:selected {{ background: #F1CBDA; }}
