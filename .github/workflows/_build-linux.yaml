@@ -6,7 +6,7 @@ on:
 jobs:
   windows:
     name: "Linux"
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # The app needs at least the system version it was built on
 
     steps:
       - name: Extract Tag
@@ -26,13 +26,14 @@ jobs:
       - name: Checkout source code
         uses: actions/checkout@v7
 
-      - name: Install poetry
-        run: pipx install poetry
-
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          cache: 'poetry'
+          python-version-file: .python-version
+
+      # Into the Python set up above. The runner's own Python, which pipx uses, may be replaced by that step.
+      - name: Install poetry
+        run: python -m pip install poetry
 
       - name: Install Linux dependencies
         run: sudo apt-get update && sudo apt-get install -y libegl1 libxkbcommon0 libdbus-1-3 libfontconfig1
