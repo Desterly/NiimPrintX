@@ -22,7 +22,7 @@ It provides both a Command-Line Interface (CLI) and a Graphical User Interface (
 ## Requirements
 To run NiimPrintX, you need to have the following installed:
 
-* Python 3.12 or later
+* Python 3.12 to 3.14
 * ImageMagick library
 * Poetry for dependency management
 
@@ -69,7 +69,8 @@ The CLI allows you to print images and get information about the printer models.
 Usage: python -m NiimPrintX.cli [OPTIONS] COMMAND [ARGS]...
 
 Options:
-  -v, --verbose  Enable verbose logging
+  -v, --verbose  Log more and write nimmy.log; repeat for more detail (-vv,
+                 -vvv)
   -h, --help     Show this message and exit.
 
 Commands:
@@ -84,11 +85,11 @@ Options:
   -m, --model [b1|b18|b21|d11|d11_h|d110]
                                   Niimbot printer model  [default: d110]
   -d, --density INTEGER RANGE     Print density  [default: 3; 1<=x<=5]
-  -n, --quantity INTEGER          Print quantity  [default: 1]
+  -n, --quantity INTEGER RANGE    Print quantity  [default: 1; 1<=x<=65535]
   -r, --rotate [0|90|180|270]     Image rotation (clockwise)  [default: 0]
   --vo INTEGER                    Vertical offset in pixels  [default: 0]
   --ho INTEGER                    Horizontal offset in pixels  [default: 0]
-  -i, --image PATH                Image path  [required]
+  -i, --image FILE                Image path  [required]
   -h, --help                      Show this message and exit.
 ```
 **Example:**
@@ -103,7 +104,7 @@ python -m NiimPrintX.cli print -m d110 -d 3 -n 1 -r 90 -i path/to/image.png
 Usage: python -m NiimPrintX.cli info [OPTIONS]
 
 Options:
-  -m, --model [b1|b18|b21|d11|d110]
+  -m, --model [b1|b18|b21|d11|d11_h|d110]
                                   Niimbot printer model  [default: d110]
   -h, --help                      Show this message and exit.
 ```
@@ -114,11 +115,21 @@ Options:
 python -m NiimPrintX.cli info -m d110
 ```
 
+The CLI exits with status 1 and prints the reason when a command fails.
+
 ### Graphical User Interface (GUI)
 The GUI application allows users to design labels based on the label device and label size. Simply run the GUI application:
 
 ```shell
 python -m NiimPrintX.ui
+```
+
+## Development
+The backend tests use a fake Bluetooth client, so no printer is needed:
+
+```shell
+poetry run pytest
+poetry run ruff check .
 ```
 
 ## Contributing

@@ -70,17 +70,20 @@ export DISPLAY=:99
 python -m NiimPrintX.ui
 ```
 
+### Unit Tests
+
+The backend tests use a fake Bluetooth client, so no printer is needed:
+
+```bash
+python -m pytest
+```
+
 ### Linting
 
 ```bash
-# Install flake8
-pip install flake8
-
-# Run linter (critical errors only)
-flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
-
-# Run full lint (warnings as info)
-flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+# The GUI is excluded for now, see [tool.ruff] in pyproject.toml
+ruff check .
+ruff format .
 ```
 
 ### Security Scanning
