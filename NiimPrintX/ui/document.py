@@ -64,6 +64,10 @@ class Document:
     size: tuple[float, float] = (40, 12)
     labels: list[Label] = field(default_factory=lambda: [Label()])
 
+    def __post_init__(self):
+        # One spelling, so equal documents also have equal JSON
+        self.size = (float(self.size[0]), float(self.size[1]))
+
     def to_dict(self) -> dict:
         return {"format": FORMAT_NAME, "version": FORMAT_VERSION, **asdict(self)}
 
