@@ -1,7 +1,11 @@
 import asyncio
+
 import click
+from bleak.exc import BleakError
 from PIL import Image
+
 from NiimPrintX.nimmy.bluetooth import find_device
+from NiimPrintX.nimmy.exception import BLEException, PrinterException
 from NiimPrintX.nimmy.printer import PrinterClient, InfoEnum
 from NiimPrintX.nimmy.logger_config import setup_logger, get_logger
 from NiimPrintX.nimmy.helper import print_info, print_error, print_success
@@ -45,6 +49,7 @@ def niimbot_cli(ctx, verbose):
 @click.option(
     "-n",
     "--quantity",
+    type=click.IntRange(1, 65535),
     default=1,
     show_default=True,
     help="Print quantity",
@@ -74,46 +79,52 @@ def niimbot_cli(ctx, verbose):
 @click.option(
     "-i",
     "--image",
-    type=click.Path(exists=True),
+    type=click.Path(exists=True, dir_okay=False),
     required=True,
     help="Image path",
 )
 def print_command(model, density, rotate, image, quantity, vertical_offset, horizontal_offset):
-    logger.info(f"Niimbot Printing Start")
+    logger.info("Niimbot Printing Start")
 
-    if model in ("b1", "b18", "b21"):
-        max_width_px = 384
-    if model in ("d11", "d11_h", "d110"):
-        max_width_px = 240
+    max_width_px = 384 if model in ("b1", "b18", "b21") else 240
 
     if model in ("b18", "d11", "d11_h", "d110") and density > 3:
+        print_info(f"{model.upper()} supports density 1 to 3, using 3")
         density = 3
-    try:
-        image = Image.open(image)
 
-        if rotate != "0":
+    try:
+        with Image.open(image) as source:
             # PIL library rotates counterclockwise, so we need to multiply by -1
-            image = image.rotate(-int(rotate), expand=True)
-        assert image.width <= max_width_px, f"Image width too big for {model.upper()}"
-        asyncio.run(_print(model, density, image, quantity, vertical_offset, horizontal_offset))
-    except Exception as e:
-        logger.info(f"{e}")
+            label = source.rotate(-int(rotate), expand=True)
+    except OSError as e:
+        raise click.ClickException(f"Cannot read image: {e}") from e
+
+    width = label.width + horizontal_offset
+    if width > max_width_px:
+        raise click.ClickException(
+            f"Image is {width} px wide including the offset, but {model.upper()} prints at most {max_width_px} px"
+        )
+    _run(_print(model, density, label, quantity, vertical_offset, horizontal_offset))
+
+
+def _run(coroutine):
+    """Run a printer operation, reporting expected failures without a traceback."""
+    try:
+        asyncio.run(coroutine)
+    except (BLEException, PrinterException, BleakError) as e:
+        logger.opt(exception=e).debug("Operation failed")
+        print_error(e)
+        raise SystemExit(1) from e
 
 
 async def _print(model, density, image, quantity, vertical_offset, horizontal_offset):
-    try:
-        print_info("Starting print job")
-        device = await find_device(model)
-        printer = PrinterClient(device)
-        if await printer.connect():
-            print(f"Connected to {device.name}")
+    print_info("Starting print job")
+    device = await find_device(model)
+    async with PrinterClient(device) as printer:
+        print(f"Connected to {device.name}")
         await printer.print_image(image, density=density, quantity=quantity, vertical_offset=vertical_offset,
                                   horizontal_offset=horizontal_offset)
-        print_success("Print job completed")
-        await printer.disconnect()
-    except Exception as e:
-        logger.debug(f"{e}")
-        await printer.disconnect()
+    print_success("Print job completed")
 
 
 @niimbot_cli.command("info")
@@ -128,25 +139,18 @@ async def _print(model, density, image, quantity, vertical_offset, horizontal_of
 def info_command(model):
     logger.info("Niimbot Information")
     print_info("Niimbot Information")
-    asyncio.run(_info(model))
+    _run(_info(model))
 
 
 async def _info(model):
-    try:
-        device = await find_device(model)
-        printer = PrinterClient(device)
-        await printer.connect()
+    device = await find_device(model)
+    async with PrinterClient(device) as printer:
         device_serial = await printer.get_info(InfoEnum.DEVICESERIAL)
         software_version = await printer.get_info(InfoEnum.SOFTVERSION)
         hardware_version = await printer.get_info(InfoEnum.HARDVERSION)
-        print(f"Device Serial : {device_serial}")
-        print(f"Software Version : {software_version}")
-        print(f"Hardware Version : {hardware_version}")
-        await printer.disconnect()
-    except Exception as e:
-        logger.debug(f"{e}")
-        print_error(e)
-        # await printer.disconnect()
+    print(f"Device Serial : {device_serial}")
+    print(f"Software Version : {software_version}")
+    print(f"Hardware Version : {hardware_version}")
 
 
 cli = click.CommandCollection(sources=[niimbot_cli])
