@@ -1,44 +1,13 @@
 # -*- mode: python ; coding: utf-8 -*-
-import os
+from pathlib import Path
 
-current_path = os.getcwd()
-if os.path.basename(current_path) == "cli_app":
-    src_path = os.path.join(current_path, '..', '..', 'NiimPrintX', 'cli')
-if os.path.basename(current_path) == "NiimPrintX":
-    src_path = os.path.join(current_path, 'NiimPrintX', 'cli')
+root = Path(SPECPATH).parent.parent
 
 a = Analysis(
-    [os.path.join(src_path, '__main__.py')],
-    pathex=[],
-    binaries=[],
-    datas=[],
-    hiddenimports=[],
-    hookspath=[],
-    hooksconfig={},
-    runtime_hooks=[],
-    excludes=[],
-    noarchive=False,
-    optimize=0,
+    [str(root / "NiimPrintX" / "cli" / "__main__.py")],
+    pathex=[str(root)],
+    excludes=["tkinter", "PySide6"],
 )
 pyz = PYZ(a.pure)
 
-exe = EXE(
-    pyz,
-    a.scripts,
-    a.binaries,
-    a.datas,
-    [],
-    name='niimprintx',
-    debug=False,
-    bootloader_ignore_signals=False,
-    strip=False,
-    upx=True,
-    upx_exclude=[],
-    runtime_tmpdir=None,
-    console=True,
-    disable_windowed_traceback=False,
-    argv_emulation=False,
-    target_arch=None,
-    codesign_identity=None,
-    entitlements_file=None,
-)
+exe = EXE(pyz, a.scripts, a.binaries, a.datas, name="niimprintx", console=True, upx=False)
