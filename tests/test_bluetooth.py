@@ -38,3 +38,8 @@ async def test_no_match_raises(advertise):
     advertise((None, []), ("Headphones", []))
     with pytest.raises(BLEException, match="d110"):
         await bluetooth.find_device("d110")
+
+
+async def test_exact_model_wins_over_longer_model_name(advertise):
+    advertise(("D110-X", []), ("D11-X", []))
+    assert (await bluetooth.find_device("d11")).address == "1"

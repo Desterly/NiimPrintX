@@ -21,7 +21,10 @@ async def find_device(device_name_prefix):
     for device, advertisement in discovered.values():
         name = (device.name or advertisement.local_name or "").lower()
         if name.startswith(prefix):
-            candidates.append((len(advertisement.service_uuids) > 0, device))
+            # "d11" is also a prefix of "D110-..." and "D11_H-...", so rank exact model names first.
+            other_model = name.partition("-")[0] != prefix
+            rank = (other_model, len(advertisement.service_uuids) > 0)
+            candidates.append((rank, device))
 
     if not candidates:
         raise BLEException(f"Failed to find device {device_name_prefix}")
