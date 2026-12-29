@@ -47,7 +47,11 @@ class CanvasItem(QGraphicsItem):
 
     @property
     def justified(self) -> bool:
-        return isinstance(self.data_item, TextItem) and self.data_item.align == "justify"
+        return isinstance(self.data_item, TextItem) and self.data_item.align in ("justify", "edges")
+
+    @property
+    def for_cutting(self) -> bool:
+        return self.justified and self.data_item.align == "justify"
 
     def ink(self) -> QRectF:
         """The part that is visibly printed, used to center things."""
@@ -110,7 +114,7 @@ class CanvasItem(QGraphicsItem):
             x = round(to_middle.x()) if abs(to_middle.x() - x) < reach else x
             y = round(to_middle.y()) if abs(to_middle.y() - y) < reach else y
         # Justified text belongs to the whole length of the label
-        return QPointF(0 if self.justified else x, y)
+        return QPointF(self._dots(self.data_item.x) if self.justified else x, y)
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton and self.isSelected() and self._handle().contains(event.pos()):
@@ -325,7 +329,7 @@ class RollView(QGraphicsView):
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRect(self.safe_area())
-        for columns in {place_text(i.data_item, i.model).columns for i in self.items_on_label() if i.justified}:
+        for columns in {place_text(i.data_item, i.model).columns for i in self.items_on_label() if i.for_cutting}:
             for number in range(1, columns):
                 x = self.label_rect.width() * number / columns
                 painter.drawLine(QPointF(x, 0), QPointF(x, self.label_rect.height()))
@@ -337,9 +341,9 @@ class RollView(QGraphicsView):
         area = self.label_rect.adjusted(margin, vertical, -margin, -vertical)
         return area if area.isValid() else QRectF(self.label_rect)
 
-    def crosses_cut_lines(self) -> bool:
-        """Whether justified text is too wide for its part of the label."""
-        return any(item.justified and place_text(item.data_item, item.model).crowded for item in self.items_on_label())
+    def crowded_items(self) -> list[CanvasItem]:
+        """Justified text that is too wide for its place."""
+        return [i for i in self.items_on_label() if i.justified and place_text(i.data_item, i.model).fill > 1]
 
     def has_cut_off_items(self) -> bool:
         """Whether something reaches past the edge of what the printer can reach."""

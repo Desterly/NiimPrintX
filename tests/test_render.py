@@ -88,3 +88,15 @@ def test_justified_text_can_be_cut_into_equal_pieces():
         left, _, right, _ = ink_box(drawn.crop((start, 0, end, 96)))
         assert left > 5 and right < end - start - 5
         assert (left + right) / 2 == pytest.approx((end - start) / 2, abs=2.5)
+
+
+def test_edge_to_edge_text_has_equal_gaps():
+    item = TextItem("A BBB CC\nmiddle", font="DejaVu Sans", height=2, x=1.5, y=1, align="edges", span=37)
+    placement = render.place_text(item, D11)
+    first_line = placement.pieces[:3]
+    ends = [(left, left + width) for left, _, _, width in first_line]
+    assert ends[0][0] == 0
+    assert ends[-1][1] == pytest.approx(placement.width)
+    assert ends[1][0] - ends[0][1] == pytest.approx(ends[2][0] - ends[1][1])
+    left, _, _, width = placement.pieces[3]
+    assert left + width / 2 == pytest.approx(placement.width / 2)

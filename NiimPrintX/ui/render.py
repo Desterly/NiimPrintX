@@ -54,8 +54,8 @@ class TextPlacement:
     pieces: list[tuple[float, float, str, float]]  # Left, baseline, text and width
     width: float
     height: float
-    columns: int = 1  # Equal parts of the label that justified text is centered in
-    crowded: bool = False  # A block is wider than its part
+    columns: int = 1  # Equal parts of the label, when it will be cut
+    fill: float = 0.0  # Share of the available width the fullest line takes up; more than 1 is too wide
 
 
 def place_text(item: TextItem, model: PrinterModel) -> TextPlacement:
@@ -70,6 +70,21 @@ def place_text(item: TextItem, model: PrinterModel) -> TextPlacement:
     def baseline(number: int) -> float:
         return metrics.ascent() + number * metrics.lineSpacing()
 
+    if item.align == "edges" and item.span > 0:
+        total_width = item.span * per_mm
+        placement = TextPlacement(font, metrics, [], total_width, height)
+        for number, blocks in enumerate(text_blocks(item.text)):
+            block_widths = [metrics.horizontalAdvance(block) for block in blocks]
+            free = total_width - sum(block_widths)
+            needed = sum(block_widths) + metrics.horizontalAdvance(" ") * (len(blocks) - 1)
+            placement.fill = max(placement.fill, needed / total_width)
+            # A single block has nothing to be spread from, so it goes in the middle
+            left = free / 2 if len(blocks) == 1 else 0.0
+            for block, width in zip(blocks, block_widths, strict=True):
+                placement.pieces.append((left, baseline(number), block, width))
+                left += width + free / max(len(blocks) - 1, 1)
+        return placement
+
     if item.align == "justify" and item.span > 0:
         total_width = item.span * per_mm
         placement = TextPlacement(font, metrics, [], total_width, height)
@@ -80,7 +95,7 @@ def place_text(item: TextItem, model: PrinterModel) -> TextPlacement:
                 width = metrics.horizontalAdvance(block)
                 left = part * (position + 0.5) - width / 2
                 placement.pieces.append((left, baseline(number), block, width))
-                placement.crowded = placement.crowded or width > part
+                placement.fill = max(placement.fill, width / part)
         return placement
 
     lines = [line.expandtabs(4) for line in lines]

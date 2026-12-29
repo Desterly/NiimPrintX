@@ -214,7 +214,7 @@ class MainWindow(QMainWindow):
 
         panel = QHBoxLayout()
         panel.setContentsMargins(12, 10, 12, 8)
-        panel.setSpacing(24)
+        panel.setSpacing(16)
         panel.addWidget(self.properties, 1)
         panel.addLayout(controls)
 
@@ -381,9 +381,11 @@ class MainWindow(QMainWindow):
 
     def _show_warning(self) -> None:
         cut_off = self.view.has_cut_off_items()
-        crossing = self.view.crosses_cut_lines()
-        self.cut_off_note.setVisible(cut_off or crossing)
-        self.cut_off_note.setText("Part of this won't print" if cut_off else "Text crosses a cut line")
+        crowded = self.view.crowded_items()
+        crossing = any(item.for_cutting for item in crowded)
+        self.cut_off_note.setVisible(cut_off or bool(crowded))
+        too_wide = "Text crosses a cut line" if crossing else "Words are too close together"
+        self.cut_off_note.setText("Part of this won't print" if cut_off else too_wide)
         self.cut_off_note.setToolTip(
             "Make it smaller or move it." if cut_off else "Make the text smaller, or press Fit."
         )
@@ -456,8 +458,8 @@ class MainWindow(QMainWindow):
 
     def _alignment_changed(self, item) -> None:
         data = item.data_item
-        if data.align == "justify":
-            data.x, data.span = 0.0, self.document.size[0]
+        if item.justified:
+            data.spread(self.document.size[0], self.settings.margin)
         elif data.span:  # No longer justified: back to its own width, in the middle
             data.span = 0.0
             middle = self.view.label_rect.center().x() - item.ink().center().x()
@@ -539,9 +541,11 @@ class MainWindow(QMainWindow):
         width = area.width() / max(ink.width(), 1)
         if item.justified:
             placement = place_text(item.data_item, self.model)
-            margin = min(2 * area.left(), placement.width / placement.columns / 2)
-            part = placement.width / placement.columns - margin
-            width = part / max([1.0, *(piece[3] for piece in placement.pieces)])
+            usable = 1.0
+            if item.for_cutting:  # Leave a margin inside every piece
+                part = placement.width / placement.columns
+                usable = 1 - min(2 * area.left() / part, 0.5)
+            width = usable / max(placement.fill, 0.01)
         return min(width, area.height() / max(ink.height(), 1))
 
     @staticmethod
@@ -584,7 +588,7 @@ class MainWindow(QMainWindow):
         if tuple(self.document.size) in self.model.sizes:
             self.settings.size = list(self.document.size)
         self.settings.save()
-        self.document.spread_justified_text()
+        self.document.spread_justified_text(self.settings.margin)
         self._record()
         self._show_document()
         self._show_state()

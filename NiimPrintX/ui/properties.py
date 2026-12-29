@@ -70,9 +70,13 @@ class PropertiesPanel(QStackedWidget):
             button = _toggle("", f"Align {name}")
             self.alignment.addButton(button)
             self.align_buttons[name] = button
-        justify = _toggle("", "Justify: spread the words evenly, to cut the label into equal pieces", "Ctrl+J")
-        self.alignment.addButton(justify)
-        self.align_buttons["justify"] = justify
+        for name, tip, shortcut in (
+            ("edges", "Justify: spread the words from edge to edge", "Ctrl+J"),
+            ("justify", "Justify for cutting: center the words in equal pieces", "Ctrl+Shift+J"),
+        ):
+            button = _toggle("", tip, shortcut)
+            self.alignment.addButton(button)
+            self.align_buttons[name] = button
 
         style = QHBoxLayout()
         style.setSpacing(6)
@@ -218,7 +222,7 @@ class PropertiesPanel(QStackedWidget):
 def _box(low: float, high: float, suffix: str, tip: str) -> QDoubleSpinBox:
     box = QDoubleSpinBox(minimum=low, maximum=high, singleStep=0.1, decimals=1, suffix=suffix, toolTip=tip)
     box.setAccessibleName(tip)
-    box.setFixedWidth(78)
+    box.setFixedWidth(74)
     return box
 
 

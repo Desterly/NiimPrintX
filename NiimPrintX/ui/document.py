@@ -32,9 +32,18 @@ class TextItem:
     bold: bool = False
     italic: bool = False
     underline: bool = False
-    align: str = "left"  # left, center, right or justify
-    span: float = 0.0  # Width that justified text is spread over: the length of the label
+    # left, center, right, "edges" (blocks from edge to edge) or "justify" (blocks centered in equal
+    # parts, to cut the label into pieces)
+    align: str = "left"
+    span: float = 0.0  # Width that "edges" and "justify" spread the text over
     kind: str = "text"
+
+    def spread(self, length: float, margin: float) -> None:
+        """Cover a label of this length, if the alignment asks for it."""
+        if self.align == "justify":
+            self.x, self.span = 0.0, length
+        elif self.align == "edges":
+            self.x, self.span = margin, max(length - 2 * margin, 1.0)
 
 
 @dataclass
@@ -69,12 +78,12 @@ class Document:
         # One spelling, so equal documents also have equal JSON
         self.size = (float(self.size[0]), float(self.size[1]))
 
-    def spread_justified_text(self) -> None:
+    def spread_justified_text(self, margin: float) -> None:
         """Let justified text cover the whole label again after the label size changed."""
         for label in self.labels:
             for item in label.items:
-                if item.kind == "text" and item.align == "justify":
-                    item.x, item.span = 0.0, self.size[0]
+                if item.kind == "text":
+                    item.spread(self.size[0], margin)
 
     def to_dict(self) -> dict:
         return {"format": FORMAT_NAME, "version": FORMAT_VERSION, **asdict(self)}

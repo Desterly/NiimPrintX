@@ -302,7 +302,7 @@ def test_label_on_wide_paper_shows_what_cannot_print(window):
     assert window.cut_off_note.isVisible()
 
 
-def test_justify_button(window):
+def test_justify_for_cutting(window):
     item = select(window)
     window.properties.words.setPlainText("#21 #22 #23")
     window.properties.align_buttons["justify"].click()
@@ -313,10 +313,10 @@ def test_justify_button(window):
 
     window.fit_selected()
     placement = main_window.place_text(data, window.model)
-    assert placement.columns == 3 and not placement.crowded
+    assert placement.columns == 3 and placement.fill < 1
     assert not window.cut_off_note.isVisible()
     window.properties.height_box.setValue(9)
-    assert window.view.crosses_cut_lines() and window.cut_off_note.isVisible()
+    assert window.view.crowded_items()[0].for_cutting and window.cut_off_note.isVisible()
 
     window.size_choice.setCurrentIndex(window.size_choice.findText("50 × 14 mm"))
     assert window.label.items[0].span == 50
@@ -348,3 +348,24 @@ def test_spread_several_items(window):
     window.properties.spread_button.click()
     middles = {i.data_item.text: i.x() + i.ink().center().x() for i in window.view.items_on_label()}
     assert [middles[text] for text in ("#21", "#22", "#23")] == pytest.approx([320 / 6, 160, 320 * 5 / 6], abs=1)
+
+
+def test_justify_edge_to_edge(window):
+    item = select(window)
+    window.properties.words.setPlainText("#21 #22 #23")
+    window.properties.align_buttons["edges"].click()
+    assert (item.data_item.x, item.data_item.span) == pytest.approx((1.5, 37), abs=0.07)
+    window.fit_selected()
+    area, ink = window.view.safe_area(), item.ink().translated(item.pos())
+    assert ink.left() == pytest.approx(area.left(), abs=3)
+    assert ink.right() == pytest.approx(area.right(), abs=3)
+    assert not item.for_cutting and not window.cut_off_note.isVisible()
+
+    left = item.x()
+    item.setPos(80, 10)
+    assert item.x() == left
+    window.properties.height_box.setValue(7)
+    assert window.cut_off_note.isVisible()
+
+    window.properties.align_buttons["justify"].click()
+    assert (item.data_item.x, item.data_item.span) == (0, 40)

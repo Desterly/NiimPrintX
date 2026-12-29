@@ -77,9 +77,11 @@ def _style_sheet(theme: Theme) -> str:
     QToolButton, QPushButton[flat="true"] {{
         border: 0; border-radius: 4px; padding: 4px 8px; background: transparent; color: {theme.text};
     }}
+    QPushButton[flat="true"] {{ padding: 4px 5px; }}
     QToolButton:hover, QPushButton[flat="true"]:hover {{ background: {hover}; }}
     QToolButton:checked {{ background: {theme.text}; color: {theme.panel}; }}
     QToolButton:focus, QPushButton[flat="true"]:focus {{ border: 1px solid {theme.accent}; padding: 3px 7px; }}
+    QPushButton[flat="true"]:focus {{ padding: 3px 4px; }}
     QToolButton:disabled {{ color: {theme.muted}; }}
     QToolButton::menu-indicator {{ image: none; }}
     #roll {{ background: {theme.backing}; }}
@@ -129,6 +131,7 @@ _PATHS = {
     "left": '<path d="M3 4h12M3 9h7M3 14h10"/>',
     "center": '<path d="M3 4h12M5.5 9h7M4 14h10"/>',
     "right": '<path d="M3 4h12M8 9h7M5 14h10"/>',
+    "edges": '<path d="M3 4h12M3 9h12M3 14h12"/>',
     # Blocks in equal parts
     "justify": '<path d="M6.5 3v12M11.5 3v12" stroke-dasharray="1.5 2.2"/>'
     '<path d="M2 9h2M8 9h2M14 9h2" stroke-width="2.6"/>',
