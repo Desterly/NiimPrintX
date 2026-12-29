@@ -1,6 +1,6 @@
 """The panel that edits whatever is selected on the label."""
 
-from PySide6.QtCore import QSignalBlocker, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QFont, QFontMetrics
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -26,6 +26,7 @@ class PropertiesPanel(QStackedWidget):
     center_requested = Signal()
     fit_requested = Signal()
     delete_requested = Signal()
+    spread_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -37,6 +38,9 @@ class PropertiesPanel(QStackedWidget):
         layout = QVBoxLayout(nothing)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.hint)
+        self.spread_button = QPushButton("Spread evenly", toolTip="Center each one in an equal part of the label")
+        self.spread_button.clicked.connect(self.spread_requested)
+        layout.addWidget(self.spread_button, 0, Qt.AlignmentFlag.AlignLeft)
         layout.addStretch()
 
         self.addWidget(nothing)
@@ -45,7 +49,7 @@ class PropertiesPanel(QStackedWidget):
         self.show_item(None)
 
     def _text_page(self) -> QWidget:
-        self.words = QPlainTextEdit(tabChangesFocus=True, placeholderText="What should it say?")
+        self.words = QPlainTextEdit(placeholderText="What should it say?")
         self.words.setAccessibleName("Words")
         self.words.setFixedHeight(2 * QFontMetrics(self.words.font()).lineSpacing() + 14)
         self.font_family = QFontComboBox()
@@ -66,6 +70,9 @@ class PropertiesPanel(QStackedWidget):
             button = _toggle("", f"Align {name}")
             self.alignment.addButton(button)
             self.align_buttons[name] = button
+        justify = _toggle("", "Justify: spread the words evenly, to cut the label into equal pieces", "Ctrl+J")
+        self.alignment.addButton(justify)
+        self.align_buttons["justify"] = justify
 
         style = QHBoxLayout()
         style.setSpacing(6)
@@ -152,9 +159,12 @@ class PropertiesPanel(QStackedWidget):
 
     def show_item(self, item: TextItem | ImageItem | None, *, empty: bool = False, several: bool = False) -> None:
         self._item = item
+        self.spread_button.setVisible(several)
         if item is None:
             if several:
-                self.hint.setText("Several things are selected. Drag them together, or press Delete to remove them.")
+                self.hint.setText(
+                    "Several things are selected. Drag them together, spread them evenly, or press Delete."
+                )
             elif empty:
                 self.hint.setText("This label is empty. Add text, an icon or an image to start.")
             else:

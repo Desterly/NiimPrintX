@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QGraphicsItem, QGraphicsScene, QGraphicsView
 from NiimPrintX.nimmy.models import MM_PER_INCH, PrinterModel
 
 from .document import Document, ImageItem, TextItem
-from .render import image_size, paint_item, render_label, text_layout
+from .render import image_size, paint_item, place_text, render_label, text_layout
 from .theme import GUIDE, Theme
 
 GAP_MM = 3  # Between labels on the roll
@@ -44,6 +44,10 @@ class CanvasItem(QGraphicsItem):
         if isinstance(self.data_item, TextItem):
             return text_layout(self.data_item, self.model)[1]
         return QRectF(0, 0, *image_size(self.data_item, self.model))
+
+    @property
+    def justified(self) -> bool:
+        return isinstance(self.data_item, TextItem) and self.data_item.align == "justify"
 
     def ink(self) -> QRectF:
         """The part that is visibly printed, used to center things."""
@@ -105,7 +109,8 @@ class CanvasItem(QGraphicsItem):
             to_middle = label.center() - ink.center()
             x = round(to_middle.x()) if abs(to_middle.x() - x) < reach else x
             y = round(to_middle.y()) if abs(to_middle.y() - y) < reach else y
-        return QPointF(x, y)
+        # Justified text belongs to the whole length of the label
+        return QPointF(0 if self.justified else x, y)
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton and self.isSelected() and self._handle().contains(event.pos()):
@@ -123,6 +128,8 @@ class CanvasItem(QGraphicsItem):
         # Project the pointer on the diagonal, so both directions resize evenly
         point = event.pos()
         factor = (point.x() * box_width + point.y() * box_height) / (box_width**2 + box_height**2)
+        if self.justified:  # Its width is fixed
+            factor = point.y() / box_height
         factor = max(factor, MIN_ITEM_MM / height, MIN_ITEM_MM / width if width else 0)
         self.prepareGeometryChange()
         self.data_item.height = height * factor
@@ -318,6 +325,10 @@ class RollView(QGraphicsView):
         painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRect(self.safe_area())
+        for columns in {place_text(i.data_item, i.model).columns for i in self.items_on_label() if i.justified}:
+            for number in range(1, columns):
+                x = self.label_rect.width() * number / columns
+                painter.drawLine(QPointF(x, 0), QPointF(x, self.label_rect.height()))
 
     def safe_area(self) -> QRectF:
         """The part of the label that prints reliably, in dots."""
@@ -325,6 +336,10 @@ class RollView(QGraphicsView):
         vertical = max(margin, (self.label_rect.height() - self._model.head_px) / 2)
         area = self.label_rect.adjusted(margin, vertical, -margin, -vertical)
         return area if area.isValid() else QRectF(self.label_rect)
+
+    def crosses_cut_lines(self) -> bool:
+        """Whether justified text is too wide for its part of the label."""
+        return any(item.justified and place_text(item.data_item, item.model).crowded for item in self.items_on_label())
 
     def has_cut_off_items(self) -> bool:
         """Whether something reaches past the edge of what the printer can reach."""

@@ -6,6 +6,8 @@ The drawing unit is one printer dot, so what the editor shows is what gets print
 import base64
 import functools
 import io
+import re
+from dataclasses import dataclass
 
 from PIL import Image
 from PySide6.QtCore import QRectF, Qt
@@ -35,29 +37,73 @@ def _font(family: str, pixels: int, bold: bool, italic: bool, spacing: float = 0
     return font
 
 
-def text_layout(item: TextItem, model: PrinterModel) -> tuple[QPainterPath, QRectF]:
-    """Return the outline of the text and the box it occupies, in dots from the item's corner."""
+def text_blocks(text: str) -> list[list[str]]:
+    """Split every line into the blocks that justified text spreads out.
+
+    Tabs separate blocks if there are any, else runs of spaces, else single spaces. That way
+    "Bin 1  Bin 2" is two blocks and "#21 #22 #23" is three.
+    """
+    separator = r"\t+" if "\t" in text else r" {2,}" if re.search(r"\S {2,}\S", text) else r" +"
+    return [[block.strip() for block in re.split(separator, line) if block.strip()] for line in text.split("\n")]
+
+
+@dataclass
+class TextPlacement:
+    font: QFont
+    metrics: QFontMetricsF
+    pieces: list[tuple[float, float, str, float]]  # Left, baseline, text and width
+    width: float
+    height: float
+    columns: int = 1  # Equal parts of the label that justified text is centered in
+    crowded: bool = False  # A block is wider than its part
+
+
+def place_text(item: TextItem, model: PrinterModel) -> TextPlacement:
     per_mm = model.dpi / 25.4
     ratio = _cap_height_ratio(item.font, item.bold, item.italic)
     pixels = max(MIN_FONT_PX, round(item.height * per_mm / ratio))
     font = _font(item.font, pixels, item.bold, item.italic, item.spacing * per_mm)
     metrics = QFontMetricsF(font)
-
     lines = item.text.split("\n")
+    height = metrics.height() + (len(lines) - 1) * metrics.lineSpacing()
+
+    def baseline(number: int) -> float:
+        return metrics.ascent() + number * metrics.lineSpacing()
+
+    if item.align == "justify" and item.span > 0:
+        total_width = item.span * per_mm
+        placement = TextPlacement(font, metrics, [], total_width, height)
+        for number, blocks in enumerate(text_blocks(item.text)):
+            placement.columns = max(placement.columns, len(blocks))
+            for position, block in enumerate(blocks):
+                part = total_width / len(blocks)
+                width = metrics.horizontalAdvance(block)
+                left = part * (position + 0.5) - width / 2
+                placement.pieces.append((left, baseline(number), block, width))
+                placement.crowded = placement.crowded or width > part
+        return placement
+
+    lines = [line.expandtabs(4) for line in lines]
     widths = [metrics.horizontalAdvance(line) for line in lines]
     total_width = max([1.0, *widths])
-
-    path = QPainterPath()
-    path.setFillRule(Qt.FillRule.WindingFill)
+    pieces = []
     for number, (line, width) in enumerate(zip(lines, widths, strict=True)):
         left = {"center": (total_width - width) / 2, "right": total_width - width}.get(item.align, 0.0)
-        baseline = metrics.ascent() + number * metrics.lineSpacing()
-        path.addText(left, baseline, font, line)
+        pieces.append((left, baseline(number), line, width))
+    return TextPlacement(font, metrics, pieces, total_width, height)
+
+
+def text_layout(item: TextItem, model: PrinterModel) -> tuple[QPainterPath, QRectF]:
+    """Return the outline of the text and the box it occupies, in dots from the item's corner."""
+    placement = place_text(item, model)
+    path = QPainterPath()
+    path.setFillRule(Qt.FillRule.WindingFill)
+    for left, baseline, text, width in placement.pieces:
+        path.addText(left, baseline, placement.font, text)
         if item.underline and width:
-            thickness = max(1.0, metrics.lineWidth())
-            path.addRect(QRectF(left, baseline + metrics.underlinePos(), width, thickness))
-    height = metrics.height() + (len(lines) - 1) * metrics.lineSpacing()
-    return path, QRectF(0, 0, total_width, height)
+            thickness = max(1.0, placement.metrics.lineWidth())
+            path.addRect(QRectF(left, baseline + placement.metrics.underlinePos(), width, thickness))
+    return path, QRectF(0, 0, placement.width, placement.height)
 
 
 @functools.lru_cache(maxsize=64)

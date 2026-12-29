@@ -64,3 +64,27 @@ def test_transparent_parts_stay_white():
 def test_alignment_label_has_its_frame_at_the_margin():
     left, top, right, bottom = ink_box(render.print_image(render.alignment_label(SIZE), D11, SIZE))
     assert (left, top, 96 - right, 320 - bottom) == pytest.approx((12, 12, 12, 12), abs=1)
+
+
+@pytest.mark.parametrize(
+    ("text", "blocks"),
+    [
+        ("#21 #22 #23", [["#21", "#22", "#23"]]),
+        ("#21\t#22\t\t#23", [["#21", "#22", "#23"]]),
+        ("Bin 1  Bin 2", [["Bin 1", "Bin 2"]]),
+        ("Bin 1\tBin 2\nbig bolts\tnuts", [["Bin 1", "Bin 2"], ["big bolts", "nuts"]]),
+        ("", [[]]),
+    ],
+)
+def test_text_blocks(text, blocks):
+    assert render.text_blocks(text) == blocks
+
+
+def test_justified_text_can_be_cut_into_equal_pieces():
+    item = TextItem("#21\t#22\t#23", font="DejaVu Sans", height=3, y=3, align="justify", span=40)
+    drawn = render.qimage_to_pil(render.render_label(Label([item]), D11, SIZE)).convert("L")
+    for number in range(3):
+        start, end = round(320 * number / 3), round(320 * (number + 1) / 3)
+        left, _, right, _ = ink_box(drawn.crop((start, 0, end, 96)))
+        assert left > 5 and right < end - start - 5
+        assert (left + right) / 2 == pytest.approx((end - start) / 2, abs=2.5)

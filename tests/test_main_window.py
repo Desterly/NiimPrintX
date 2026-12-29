@@ -300,3 +300,51 @@ def test_label_on_wide_paper_shows_what_cannot_print(window):
     window.set_document(Document("d11", (30, 14), [Label([TextItem("X", x=2, y=-3)])]))
     assert window.view.safe_area().height() <= 96
     assert window.cut_off_note.isVisible()
+
+
+def test_justify_button(window):
+    item = select(window)
+    window.properties.words.setPlainText("#21 #22 #23")
+    window.properties.align_buttons["justify"].click()
+    data = item.data_item
+    assert (data.align, data.x, data.span) == ("justify", 0, 40)
+    item.setPos(50, 20)
+    assert (item.x(), item.y()) == (0, 20)
+
+    window.fit_selected()
+    placement = main_window.place_text(data, window.model)
+    assert placement.columns == 3 and not placement.crowded
+    assert not window.cut_off_note.isVisible()
+    window.properties.height_box.setValue(9)
+    assert window.view.crosses_cut_lines() and window.cut_off_note.isVisible()
+
+    window.size_choice.setCurrentIndex(window.size_choice.findText("50 × 14 mm"))
+    assert window.label.items[0].span == 50
+
+    item = select(window)
+    window.properties.align_buttons["left"].click()
+    assert item.data_item.span == 0
+    assert item.ink().center().x() + item.x() == pytest.approx(window.view.label_rect.center().x(), abs=1)
+
+
+def test_words_accept_tabs(window):
+    select(window)
+    window.properties.edit_words()
+    QTest.keyClicks(window.properties.words, "a")
+    QTest.keyClick(window.properties.words, Qt.Key.Key_Tab)
+    QTest.keyClicks(window.properties.words, "b")
+    assert window.label.items[0].text == "a\tb"
+    assert window.label.title == "a b"
+
+
+def test_spread_several_items(window):
+    window.label.items.clear()
+    for text, x in (("#23", 30), ("#21", 1), ("#22", 9)):
+        window.label.items.append(TextItem(text, x=x, y=3, height=3))
+    window.view.show_label(window.document, 0, window.model)
+    for item in window.view.items_on_label():
+        item.setSelected(True)
+    assert window.properties.spread_button.isVisible()
+    window.properties.spread_button.click()
+    middles = {i.data_item.text: i.x() + i.ink().center().x() for i in window.view.items_on_label()}
+    assert [middles[text] for text in ("#21", "#22", "#23")] == pytest.approx([320 / 6, 160, 320 * 5 / 6], abs=1)

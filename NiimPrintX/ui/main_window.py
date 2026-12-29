@@ -35,7 +35,7 @@ from .icon_picker import IconPicker
 from .printer_service import PrinterService
 from .properties import PropertiesPanel
 from .recent_strip import RecentStrip
-from .render import alignment_label, pil_to_base64, print_image, render_label
+from .render import alignment_label, pil_to_base64, place_text, print_image, render_label
 from .settings import Settings, data_folder
 from .settings_dialog import THEME_NAMES, SettingsDialog, printer_names, size_text
 from .theme import apply_theme, icon, request_theme
@@ -157,7 +157,6 @@ class MainWindow(QMainWindow):
         tools.addStretch()
         self.cut_off_note = QLabel("Part of this won't print")
         self.cut_off_note.setProperty("heading", True)
-        self.cut_off_note.setToolTip("Something reaches past the printable part. Make it smaller or move it.")
         tools.addWidget(self.cut_off_note)
         tools.addStretch()
         tools.addWidget(self.label_position)
@@ -249,6 +248,7 @@ class MainWindow(QMainWindow):
         self.properties.center_requested.connect(self.center_selected)
         self.properties.fit_requested.connect(self.fit_selected)
         self.properties.delete_requested.connect(self.delete_selected)
+        self.properties.spread_requested.connect(self.spread_selected)
 
         self.printer_choice.currentIndexChanged.connect(self._printer_chosen)
         self.size_choice.currentIndexChanged.connect(self._size_chosen)
@@ -377,7 +377,16 @@ class MainWindow(QMainWindow):
         name = self.path.stem if self.path else "New label"
         self.setWindowTitle(f"{name}[*] - NiimPrintX")
         self.setWindowModified(self.modified)
-        self.cut_off_note.setVisible(self.view.has_cut_off_items())
+        self._show_warning()
+
+    def _show_warning(self) -> None:
+        cut_off = self.view.has_cut_off_items()
+        crossing = self.view.crosses_cut_lines()
+        self.cut_off_note.setVisible(cut_off or crossing)
+        self.cut_off_note.setText("Part of this won't print" if cut_off else "Text crosses a cut line")
+        self.cut_off_note.setToolTip(
+            "Make it smaller or move it." if cut_off else "Make the text smaller, or press Fit."
+        )
 
     def _record(self, merge_key: str | None = None) -> None:
         self.history.record(self.document, self.index, merge_key)
@@ -434,14 +443,34 @@ class MainWindow(QMainWindow):
 
     def _item_changed(self, finished: bool) -> None:
         self._show_selection()
-        self.cut_off_note.setVisible(self.view.has_cut_off_items())
+        self._show_warning()
         if finished:
             self._record("move")
 
     def _property_edited(self, name: str) -> None:
         for item in self.view.selected():
+            if name == "align":
+                self._alignment_changed(item)
             item.refresh()
         self._record(name)
+
+    def _alignment_changed(self, item) -> None:
+        data = item.data_item
+        if data.align == "justify":
+            data.x, data.span = 0.0, self.document.size[0]
+        elif data.span:  # No longer justified: back to its own width, in the middle
+            data.span = 0.0
+            middle = self.view.label_rect.center().x() - item.ink().center().x()
+            data.x = middle / self.model.dpi * MM_PER_INCH
+
+    def spread_selected(self) -> None:
+        """Center each selected thing in an equal part of the label, in their order from left to right."""
+        items = [item for item in self.view.selected() if not item.justified]
+        items.sort(key=lambda item: item.x() + item.ink().center().x())
+        for position, item in enumerate(items):
+            middle = self.view.label_rect.width() * (position + 0.5) / len(items)
+            item.setX(middle - item.ink().center().x())
+        self._record()
 
     def _place(self, data: TextItem | ImageItem) -> None:
         self.label.items.append(data)
@@ -496,19 +525,30 @@ class MainWindow(QMainWindow):
         for item in self.view.selected():
             # Text grows in steps of whole dots, so approach the final size and never exceed it
             for _ in range(3):
-                ink = item.ink()
-                factor = min(area.width() / ink.width(), area.height() / ink.height())
-                item.data_item.height *= factor
-                if isinstance(item.data_item, ImageItem):
-                    item.data_item.width *= factor
-            while isinstance(item.data_item, TextItem) and (
-                item.ink().width() > area.width() or item.ink().height() > area.height()
-            ):
-                item.data_item.height *= 0.98
+                self._scale(item, self._room(item, area))
+            while isinstance(item.data_item, TextItem) and self._room(item, area) < 1 and item.data_item.height > 0.8:
+                self._scale(item, 0.98)
             item.refresh()
             item.setPos(area.center() - item.ink().center())
         self._show_selection()
         self._record()
+
+    def _room(self, item, area) -> float:
+        """How many times larger the item could be."""
+        ink = item.ink()
+        width = area.width() / max(ink.width(), 1)
+        if item.justified:
+            placement = place_text(item.data_item, self.model)
+            margin = min(2 * area.left(), placement.width / placement.columns / 2)
+            part = placement.width / placement.columns - margin
+            width = part / max([1.0, *(piece[3] for piece in placement.pieces)])
+        return min(width, area.height() / max(ink.height(), 1))
+
+    @staticmethod
+    def _scale(item, factor: float) -> None:
+        item.data_item.height *= factor
+        if isinstance(item.data_item, ImageItem):
+            item.data_item.width *= factor
 
     def delete_selected(self) -> None:
         selected = self.view.selected()
@@ -544,6 +584,7 @@ class MainWindow(QMainWindow):
         if tuple(self.document.size) in self.model.sizes:
             self.settings.size = list(self.document.size)
         self.settings.save()
+        self.document.spread_justified_text()
         self._record()
         self._show_document()
         self._show_state()

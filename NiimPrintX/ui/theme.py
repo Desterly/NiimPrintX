@@ -129,6 +129,9 @@ _PATHS = {
     "left": '<path d="M3 4h12M3 9h7M3 14h10"/>',
     "center": '<path d="M3 4h12M5.5 9h7M4 14h10"/>',
     "right": '<path d="M3 4h12M8 9h7M5 14h10"/>',
+    # Blocks in equal parts
+    "justify": '<path d="M6.5 3v12M11.5 3v12" stroke-dasharray="1.5 2.2"/>'
+    '<path d="M2 9h2M8 9h2M14 9h2" stroke-width="2.6"/>',
 }
 
 

@@ -32,7 +32,8 @@ class TextItem:
     bold: bool = False
     italic: bool = False
     underline: bool = False
-    align: str = "left"
+    align: str = "left"  # left, center, right or justify
+    span: float = 0.0  # Width that justified text is spread over: the length of the label
     kind: str = "text"
 
 
@@ -55,7 +56,7 @@ class Label:
     def title(self) -> str:
         """First line of the topmost text, to name the label in lists."""
         texts = sorted((item for item in self.items if item.kind == "text" and item.text.strip()), key=lambda i: i.y)
-        return texts[0].text.strip().splitlines()[0] if texts else "Untitled label"
+        return " ".join(texts[0].text.strip().splitlines()[0].split()) if texts else "Untitled label"
 
 
 @dataclass
@@ -67,6 +68,13 @@ class Document:
     def __post_init__(self):
         # One spelling, so equal documents also have equal JSON
         self.size = (float(self.size[0]), float(self.size[1]))
+
+    def spread_justified_text(self) -> None:
+        """Let justified text cover the whole label again after the label size changed."""
+        for label in self.labels:
+            for item in label.items:
+                if item.kind == "text" and item.align == "justify":
+                    item.x, item.span = 0.0, self.size[0]
 
     def to_dict(self) -> dict:
         return {"format": FORMAT_NAME, "version": FORMAT_VERSION, **asdict(self)}

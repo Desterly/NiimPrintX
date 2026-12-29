@@ -113,6 +113,8 @@ python -m NiimPrintX.ui
   another label to the same file.
 * Click text or a picture to change it below the label. Drag it to move it, or drag its corner to resize it. The dashed
   frame marks the area that prints reliably.
+* The justify button spreads the words of a text over equal parts of the label, with dashed lines where to cut. Type
+  `#21 #22 #23` for three pieces. To keep words together, separate the pieces with a tab or two spaces.
 * **Print again** lists the labels printed last. Click one to open it, or its printer symbol to print it.
 * The button next to the settings switches between light, dark and the system's appearance.
 * If prints land off center, enter a correction under **Settings > Print position**.
