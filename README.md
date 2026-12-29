@@ -123,6 +123,8 @@ python -m NiimPrintX.ui
 Shortcuts: arrow keys move the selection by one dot (with Shift by eight), Ctrl+D duplicates it, Page Up and Page Down
 switch labels, Ctrl+P prints.
 
+If something goes wrong with the printer, start with `-vv` to see what is sent and received.
+
 Files are saved as `.niim`. Files from version 0.1 can still be opened.
 
 ## Development
