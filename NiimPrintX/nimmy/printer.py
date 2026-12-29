@@ -227,14 +227,15 @@ class PrinterClient:
         # Convert the image to monochrome
         img = ImageOps.invert(image.convert("L")).convert("1")
 
-        # Apply horizontal offset
-        if horizontal_offset > 0:
-            img = ImageOps.expand(img, border=(horizontal_offset, 0, 0, 0), fill=1)
-        else:
-            img = img.crop((-horizontal_offset, 0, img.width, img.height))
-
-        # Add vertical padding for vertical offset
-        img = ImageOps.expand(img, border=(0, vertical_offset, 0, 0), fill=1)
+        # Positive offsets add blank space at the left/top, negative ones cut the image there.
+        # The image is inverted at this point, so 0 is white.
+        if horizontal_offset or vertical_offset:
+            size = (img.width + horizontal_offset, img.height + vertical_offset)
+            if min(size) <= 0:
+                raise PrinterException("The offset moves the whole image off the label.")
+            canvas = Image.new("1", size, 0)
+            canvas.paste(img, (horizontal_offset, vertical_offset))
+            img = canvas
 
         # Mode "1" packs 8 pixels per byte, most significant bit first, and pads each row on the right
         bitmap = img.tobytes()

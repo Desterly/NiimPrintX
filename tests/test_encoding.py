@@ -1,5 +1,7 @@
+import pytest
 from PIL import Image
 
+from NiimPrintX.nimmy.exception import PrinterException
 from NiimPrintX.nimmy.printer import PrinterClient
 
 HEADER = 6
@@ -25,3 +27,16 @@ def test_black_pixels_become_set_bits():
 
 def test_width_that_is_not_a_multiple_of_eight_is_not_shifted():
     assert rows(label(10, 1, (0, 0), (9, 0))) == ["8040"]
+
+
+def test_positive_offsets_add_white_space():
+    assert rows(label(8, 1, (0, 0)), horizontal_offset=8, vertical_offset=1) == ["0000", "0080"]
+
+
+def test_negative_offsets_crop():
+    assert rows(label(16, 2, (8, 1)), horizontal_offset=-8, vertical_offset=-1) == ["80"]
+
+
+def test_offset_larger_than_the_image_is_rejected():
+    with pytest.raises(PrinterException, match="offset"):
+        rows(label(8, 8), vertical_offset=-8)
