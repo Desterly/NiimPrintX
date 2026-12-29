@@ -43,3 +43,34 @@ async def test_no_match_raises(advertise):
 async def test_exact_model_wins_over_longer_model_name(advertise):
     advertise(("D110-X", []), ("D11-X", []))
     assert (await bluetooth.find_device("d11")).address == "1"
+
+
+async def test_transport_connects_when_bleak_returns_none(fake_bleak):
+    async with bluetooth.BLETransport("AA:BB") as transport:
+        assert transport.is_connected
+    assert not transport.is_connected
+
+
+async def test_transport_connect_is_idempotent(fake_bleak):
+    transport = bluetooth.BLETransport()
+    await transport.connect("AA:BB")
+    await transport.connect("AA:BB")
+    assert len(fake_bleak.instances) == 1
+
+
+async def test_transport_switches_device(fake_bleak):
+    transport = bluetooth.BLETransport()
+    await transport.connect("AA:BB")
+    await transport.connect("CC:DD")
+    assert [client.target for client in fake_bleak.instances] == ["AA:BB", "CC:DD"]
+    assert not fake_bleak.instances[0].is_connected
+
+
+@pytest.mark.parametrize("error", [bluetooth.BleakError("gone"), TimeoutError()])
+async def test_transport_wraps_connect_errors(fake_bleak, monkeypatch, error):
+    async def fail(self):
+        raise error
+
+    monkeypatch.setattr(fake_bleak, "connect", fail)
+    with pytest.raises(BLEException, match="Failed to connect"):
+        await bluetooth.BLETransport().connect("AA:BB")

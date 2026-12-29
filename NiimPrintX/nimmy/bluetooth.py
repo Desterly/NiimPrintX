@@ -1,5 +1,5 @@
-import asyncio
 from bleak import BleakClient, BleakScanner
+from bleak.exc import BleakError
 
 from .exception import BLEException
 from .logger_config import get_logger
@@ -45,36 +45,49 @@ async def scan_devices(device_name=None):
 
 
 class BLETransport:
-    def __init__(self, address=None):
-        self.address = address
+    """Thin wrapper around BleakClient.
+
+    ``device`` may be an address or, preferably, the BLEDevice found while scanning: with only an
+    address bleak has to scan again before it can connect.
+    """
+
+    def __init__(self, device=None):
+        self.device = device
         self.client = None
 
     async def __aenter__(self):
-        # Automatically connect if address is provided during initialization
-        if self.address:
-            self.client = BleakClient(self.address)
-            if await self.client.connect():
-                logger.info(f"Connected to {self.address}")
-                return self
-            else:
-                raise BLEException(f"Failed to connect to the BLE device at {self.address}")
+        # Automatically connect if a device is provided during initialization
+        if self.device:
+            await self.connect(self.device)
         return self
 
     async def __aexit__(self, exc_type, exc_val, exc_tb):
-        if self.client:
-            await self.client.disconnect()
-            logger.info("Disconnected.")
+        await self.disconnect()
 
-    async def connect(self, address):
-        if self.client is None:
-            self.client = BleakClient(address)
-        if not self.client.is_connected:
-            return await self.client.connect()
-        return False
+    @property
+    def is_connected(self):
+        return self.client is not None and self.client.is_connected
+
+    async def connect(self, device):
+        """Connect to the device, raising BLEException when that is not possible."""
+        if self.is_connected:
+            if device == self.device:
+                return
+            await self.disconnect()
+
+        self.device = device
+        self.client = BleakClient(device)
+        try:
+            # Since bleak 1.0 connect() returns None and reports failure only by raising.
+            await self.client.connect()
+        except (BleakError, OSError) as e:  # OSError includes TimeoutError
+            raise BLEException(f"Failed to connect to {device}: {e or type(e).__name__}") from e
+        logger.info(f"Connected to {device}")
 
     async def disconnect(self):
-        if self.client and self.client.is_connected:
+        if self.is_connected:
             await self.client.disconnect()
+            logger.info("Disconnected.")
 
     async def write(self, data, char_uuid):
         if self.client and self.client.is_connected:

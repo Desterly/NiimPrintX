@@ -51,13 +51,16 @@ class PrinterClient:
         self.notification_data = None
 
     async def connect(self):
-        if await self.transport.connect(self.device.address):
-            if not self.char_uuid:
+        """Connect and locate the print characteristic; raises if either step fails."""
+        await self.transport.connect(self.device)
+        if not self.char_uuid:
+            try:
                 await self.find_characteristics()
-            logger.info(f"Successfully connected to {self.device.name}")
-            return True
-        logger.error("Connection failed.")
-        return False
+            except PrinterException:
+                await self.transport.disconnect()
+                raise
+        logger.info(f"Successfully connected to {self.device.name}")
+        return True
 
     async def disconnect(self):
         await self.transport.disconnect()
