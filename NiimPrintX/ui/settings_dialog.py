@@ -63,6 +63,7 @@ class SettingsDialog(QDialog):
 
         self.themes = QButtonGroup(self)
         theme_row = QHBoxLayout()
+        theme_row.setSpacing(18)
         for key, name in THEME_NAMES:
             button = QRadioButton(name, checked=settings.theme == key)
             button.setProperty("theme", key)
