@@ -3,7 +3,6 @@ from tkinter import messagebox
 from NiimPrintX.nimmy.bluetooth import find_device
 from NiimPrintX.nimmy.printer import PrinterClient
 
-from devtools import debug
 
 
 class PrinterOperation:
