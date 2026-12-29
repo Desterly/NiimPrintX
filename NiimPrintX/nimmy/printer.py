@@ -236,14 +236,14 @@ class PrinterClient:
         # Add vertical padding for vertical offset
         img = ImageOps.expand(img, border=(0, vertical_offset, 0, 0), fill=1)
 
+        # Mode "1" packs 8 pixels per byte, most significant bit first, and pads each row on the right
+        bitmap = img.tobytes()
+        stride = math.ceil(img.width / 8)
         for y in range(img.height):
-            line_data = [img.getpixel((x, y)) for x in range(img.width)]
-            line_data = "".join("0" if pix == 0 else "1" for pix in line_data)
-            line_data = int(line_data, 2).to_bytes(math.ceil(img.width / 8), "big")
+            line_data = bitmap[y * stride:(y + 1) * stride]
             counts = (0, 0, 0)  # It seems like you can always send zeros
             header = struct.pack(">H3BB", y, *counts, 1)
-            pkt = NiimbotPacket(0x85, header + line_data)
-            yield pkt
+            yield NiimbotPacket(0x85, header + line_data)
 
     async def get_info(self, key):
         response = await self.send_command(RequestCodeEnum.GET_INFO, bytes((key,)))
