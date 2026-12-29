@@ -1,7 +1,9 @@
-import enum
 import asyncio
-import struct
+import contextlib
+import enum
 import math
+import struct
+import time
 from PIL import Image, ImageOps
 from .exception import BLEException, CommandNotSupported, PrinterException
 from .bluetooth import BLETransport
@@ -57,6 +59,9 @@ RESPONSE_CODES = {
     RequestCodeEnum.SET_QUANTITY: {0x16},
     RequestCodeEnum.GET_PRINT_STATUS: {0xB3},
 }
+# Seconds a print job may go without any progress before it is considered failed
+PRINT_STALL_TIMEOUT = 30
+
 RESPONSE_NOT_SUPPORTED = 0x00
 RESPONSE_PRINT_ERROR = 0xDB
 
@@ -197,31 +202,63 @@ class PrinterClient:
             # Printers also send packets nobody asked for, such as progress while printing
             logger.debug(f"Ignoring unexpected packet: {packet}")
 
-    async def print_image(self, image: Image, density: int = 3, quantity: int = 1, vertical_offset= 0,
-                          horizontal_offset = 0):
-        await self.set_label_density(density)
-        await self.set_label_type(1)
+    async def print_image(self, image: Image.Image, density: int = 3, quantity: int = 1, vertical_offset=0,
+                          horizontal_offset=0):
+        # Encode first: offsets change the size that has to be announced to the printer
+        size, packets = self._encode_image(image, vertical_offset, horizontal_offset)
+
+        await self._configure("density", self.set_label_density(density))
+        await self._configure("label type", self.set_label_type(1))
         await self.start_print()
-        await self.start_page_print()
-        await self.set_dimension(image.height, image.width)
-        await self.set_quantity(quantity)
+        try:
+            await self.start_page_print()
+            await self.set_dimension(size[1], size[0])
+            await self._configure("quantity", self.set_quantity(quantity))
 
-        for pkt in self._encode_image(image, vertical_offset, horizontal_offset):
-            # Send each line and wait for a response or status check
-            await self.write_raw(pkt)
-            # Adding a short delay or status check here can help manage buffer issues
-            await asyncio.sleep(0.01)  # Adjust the delay as needed based on printer feedback
+            for pkt in packets:
+                await self.write_raw(pkt)
+                # Adding a short delay or status check here can help manage buffer issues
+                await asyncio.sleep(0.01)  # Adjust the delay as needed based on printer feedback
 
+            await self._finish_page()
+            await self._wait_until_printed(quantity)
+        except BaseException:
+            # Do not leave the printer waiting for the rest of an abandoned job
+            if self.transport.is_connected:
+                with contextlib.suppress(BLEException, PrinterException):
+                    await self.end_print()
+            raise
+        await self.end_print()
+
+    async def _configure(self, name, command):
+        """Await a setup command; a printer that lacks or refuses the setting can still print."""
+        try:
+            if not await command:
+                logger.warning(f"Printer did not accept the {name} setting")
+        except CommandNotSupported:
+            logger.warning(f"Printer does not support the {name} setting")
+
+    async def _finish_page(self):
+        deadline = time.monotonic() + PRINT_STALL_TIMEOUT
         while not await self.end_page_print():
+            if time.monotonic() > deadline:
+                raise PrinterException("Printer did not accept the end of the page.")
             await asyncio.sleep(0.05)
 
+    async def _wait_until_printed(self, quantity):
+        """Poll until all copies are printed; fail if the printer stops making progress."""
+        last_status = None
+        deadline = time.monotonic() + PRINT_STALL_TIMEOUT
         while True:
             status = await self.get_print_status()
-            if status['page'] == quantity:
-                break
+            if status["page"] >= quantity:
+                return
+            if status != last_status:
+                last_status = status
+                deadline = time.monotonic() + PRINT_STALL_TIMEOUT
+            elif time.monotonic() > deadline:
+                raise PrinterException(f"Printing stopped after {status['page']} of {quantity} labels.")
             await asyncio.sleep(0.1)
-
-        await self.end_print()
 
     def _encode_image(self, image: Image, vertical_offset=0, horizontal_offset=0):
         # Transparent areas are blank label, not black
@@ -243,6 +280,10 @@ class PrinterClient:
             canvas.paste(img, (horizontal_offset, vertical_offset))
             img = canvas
 
+        return img.size, self._encode_rows(img)
+
+    @staticmethod
+    def _encode_rows(img):
         # Mode "1" packs 8 pixels per byte, most significant bit first, and pads each row on the right
         bitmap = img.tobytes()
         stride = math.ceil(img.width / 8)
@@ -373,5 +414,8 @@ class PrinterClient:
 
     async def get_print_status(self):
         packet = await self.send_command(RequestCodeEnum.GET_PRINT_STATUS, b"\x01")
+        # Longer responses carry an error code
+        if len(packet.data) == 10 and packet.data[6]:
+            raise PrinterException(print_error_message(packet.data[6]))
         page, progress1, progress2 = struct.unpack(">HBB", packet.data[:4])
         return {"page": page, "progress1": progress1, "progress2": progress2}

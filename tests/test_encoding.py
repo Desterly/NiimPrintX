@@ -9,7 +9,9 @@ HEADER = 6
 
 def rows(image, **offsets):
     """Hex bitmap of every encoded row; set bits are printed black."""
-    packets = list(PrinterClient(None)._encode_image(image, **offsets))
+    size, packets = PrinterClient(None)._encode_image(image, **offsets)
+    packets = list(packets)
+    assert size[1] == len(packets)
     assert [int.from_bytes(packet.data[:2], "big") for packet in packets] == list(range(len(packets)))
     return [packet.data[HEADER:].hex() for packet in packets]
 
