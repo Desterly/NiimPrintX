@@ -312,7 +312,7 @@ class PrinterClient:
         packet = await self.send_command(RequestCodeEnum.GET_RFID, b"\x01")
         data = packet.data
 
-        if data[0] == 0:
+        if len(data) <= 1:  # No tag
             return None
         uuid = data[0:8].hex()
         idx = 8
@@ -327,7 +327,8 @@ class PrinterClient:
         serial = data[idx: idx + serial_len].decode()
 
         idx += serial_len
-        total_len, used_len, type_ = struct.unpack(">HHB", data[idx:])
+        # Newer firmware appends more fields
+        total_len, used_len, type_ = struct.unpack_from(">HHB", data, idx)
         return {
             "uuid": uuid,
             "barcode": barcode,

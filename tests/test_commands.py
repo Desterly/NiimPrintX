@@ -87,3 +87,24 @@ async def test_raw_writes_fail_when_disconnected(printer):
     await printer.disconnect()
     with pytest.raises(BLEException, match="not connected"):
         await printer.write_raw(NiimbotPacket(0x85, b"\x00"))
+
+
+RFID = b"\x00\x02\x03\x04\x05\x06\x07\x08" + b"\x03123" + b"\x02SN" + b"\x00\xe6\x00\x05\x01"
+
+
+@pytest.mark.parametrize("extra", [b"", b"\x00\x10"])
+async def test_rfid(printer, extra):
+    reply_with(printer, raw(0x1B, RFID + extra))
+    assert await printer.get_rfid() == {
+        "uuid": "0002030405060708",
+        "barcode": "123",
+        "serial": "SN",
+        "used_len": 5,
+        "total_len": 230,
+        "type": 1,
+    }
+
+
+async def test_rfid_without_tag(printer):
+    reply_with(printer, raw(0x1B, b"\x00"))
+    assert await printer.get_rfid() is None
