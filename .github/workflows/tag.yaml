@@ -9,14 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  macos:
-    strategy:
-      matrix:
-        os: [ macos-26-intel, macos-latest ]
-    uses: ./.github/workflows/_build-macos.yaml
-    with:
-      os: ${{ matrix.os }}
-
+  # macOS is not part of the release yet; run the MacOS workflow by hand to try that build
   windows:
     uses: ./.github/workflows/_build-windows.yaml
 
@@ -27,7 +20,6 @@ jobs:
     name: "Release"
     runs-on: ubuntu-latest
     needs:
-      - macos
       - windows
       - linux
     permissions:

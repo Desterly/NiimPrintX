@@ -1,6 +1,12 @@
 name: "MacOS"
 
 on:
+  workflow_dispatch:
+    inputs:
+      os:
+        description: Apple Silicon (macos-latest) or Intel
+        type: choice
+        options: [ macos-latest, macos-26-intel ]
   workflow_call:
     inputs:
       os:
@@ -14,7 +20,7 @@ jobs:
     steps:
       - name: Extract Tag
         id: get_tag_name
-        run: echo "VERSION=${GITHUB_REF/refs\/tags\//}" >> $GITHUB_OUTPUT
+        run: echo "VERSION=${GITHUB_REF_NAME//\//-}" >> $GITHUB_OUTPUT
 
       - name: Extract Architecture
         id: get_architecture

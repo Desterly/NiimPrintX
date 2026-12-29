@@ -41,14 +41,13 @@ Get the latest version from the [releases page](https://github.com/Desterly/Niim
 | System | App | Command line |
 |---|---|---|
 | Windows 10 or 11 | `NiimPrintX-App-…-Windows-X64.zip` | `NiimPrintX-CLI-…-Windows-X64.zip` |
-| macOS 14 or later, Apple Silicon | `NiimPrintX-Installer-…-arm64.dmg` | `NiimPrintX-CLI-…-arm64.tar.gz` |
-| macOS 14 or later, Intel | `NiimPrintX-App-…-x86_64.tar.gz` | `NiimPrintX-CLI-…-x86_64.tar.gz` |
 | Linux, Ubuntu 24.04 or newer | `NiimPrintX-App-…-Linux-x86_64.tar.gz` | `NiimPrintX-CLI-…-Linux-x86_64.tar.gz` |
 
-The downloads are not code-signed, so Windows and macOS show a warning the first time you open them.
+The downloads are not code-signed, so Windows shows a warning the first time you open them. There is no download for macOS
+yet; there, run it from source.
 
 ### From source
-You need Python 3.12 to 3.14. On Linux, glibc 2.34 or later is required (2.39 on
+You need Python 3.12 to 3.14. macOS has to be version 14 or later. On Linux, glibc 2.34 or later is required (2.39 on
 ARM).
 
 ```shell
