@@ -89,3 +89,12 @@ async def test_transport_wraps_write_errors(fake_bleak, monkeypatch):
 async def test_transport_write_requires_connection():
     with pytest.raises(BLEException, match="not connected"):
         await bluetooth.BLETransport().write(b"x", "uuid")
+
+
+async def test_scan_failure_is_reported(monkeypatch):
+    async def discover(**kwargs):
+        raise bluetooth.BleakError("no adapter")
+
+    monkeypatch.setattr(bluetooth.BleakScanner, "discover", discover)
+    with pytest.raises(BLEException, match="no adapter"):
+        await bluetooth.find_device("d110")

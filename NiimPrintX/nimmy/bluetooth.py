@@ -20,7 +20,10 @@ async def find_device(device_name_prefix: str) -> BLEDevice:
     preferred; a device with services is still used when it is the only match.
     """
     prefix = device_name_prefix.lower()
-    discovered = await BleakScanner.discover(return_adv=True)
+    try:
+        discovered = await BleakScanner.discover(return_adv=True)
+    except (BleakError, OSError) as e:
+        raise BLEException(f"Bluetooth scan failed, is Bluetooth turned on? ({e or type(e).__name__})") from e
 
     candidates = []
     for device, advertisement in discovered.values():
