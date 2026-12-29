@@ -67,3 +67,14 @@ def fake_bleak(monkeypatch):
 @pytest.fixture
 def device():
     return SimpleNamespace(name="D110-TEST", address="AA:BB:CC:DD:EE:FF")
+
+
+@pytest.fixture(scope="session")
+def qapp():
+    """The one QApplication, without needing a screen."""
+    import os
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    yield QApplication.instance() or QApplication(["niimprintx-tests"])
