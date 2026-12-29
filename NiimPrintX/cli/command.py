@@ -6,15 +6,14 @@ from PIL import Image
 
 from NiimPrintX.nimmy.bluetooth import find_device
 from NiimPrintX.nimmy.exception import BLEException, PrinterException
-from NiimPrintX.nimmy.printer import PrinterClient, InfoEnum
-from NiimPrintX.nimmy.logger_config import setup_logger, get_logger
-from NiimPrintX.nimmy.helper import print_info, print_error, print_success
-
+from NiimPrintX.nimmy.helper import print_error, print_info, print_success
+from NiimPrintX.nimmy.logger_config import get_logger, setup_logger
+from NiimPrintX.nimmy.printer import InfoEnum, PrinterClient
 
 logger = get_logger()
 
 
-@click.group(context_settings={"help_option_names": ['-h', '--help']})
+@click.group(context_settings={"help_option_names": ["-h", "--help"]})
 @click.option(
     "-v",
     "--verbose",
@@ -25,7 +24,7 @@ logger = get_logger()
 @click.pass_context
 def niimbot_cli(ctx, verbose):
     ctx.ensure_object(dict)
-    ctx.obj['VERBOSE'] = verbose
+    ctx.obj["VERBOSE"] = verbose
     setup_logger(verbose)
 
 
@@ -122,8 +121,13 @@ async def _print(model, density, image, quantity, vertical_offset, horizontal_of
     device = await find_device(model)
     async with PrinterClient(device) as printer:
         print(f"Connected to {device.name}")
-        await printer.print_image(image, density=density, quantity=quantity, vertical_offset=vertical_offset,
-                                  horizontal_offset=horizontal_offset)
+        await printer.print_image(
+            image,
+            density=density,
+            quantity=quantity,
+            vertical_offset=vertical_offset,
+            horizontal_offset=horizontal_offset,
+        )
     print_success("Print job completed")
 
 

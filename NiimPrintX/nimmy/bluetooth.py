@@ -1,6 +1,9 @@
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 from bleak import BleakClient, BleakScanner
+from bleak.backends.characteristic import BleakGATTCharacteristic
+from bleak.backends.device import BLEDevice
 from bleak.exc import BleakError
 
 from .exception import BLEException
@@ -9,7 +12,7 @@ from .logger_config import get_logger
 logger = get_logger()
 
 
-async def find_device(device_name_prefix):
+async def find_device(device_name_prefix: str) -> BLEDevice:
     """Return the advertising printer that best matches the model name.
 
     Some models (the D110 for example) advertise as two devices with the same name: one lists
@@ -33,7 +36,7 @@ async def find_device(device_name_prefix):
     return min(candidates, key=lambda candidate: candidate[0])[1]
 
 
-async def scan_devices(device_name=None):
+async def scan_devices(device_name: str | None = None) -> BLEDevice | None:
     print("Scanning for devices...")
     devices = await BleakScanner.discover()
     for device in devices:
@@ -53,9 +56,9 @@ class BLETransport:
     address bleak has to scan again before it can connect.
     """
 
-    def __init__(self, device=None):
+    def __init__(self, device: BLEDevice | str | None = None):
         self.device = device
-        self.client = None
+        self.client: BleakClient | None = None
 
     async def __aenter__(self):
         # Automatically connect if a device is provided during initialization
@@ -67,10 +70,10 @@ class BLETransport:
         await self.disconnect()
 
     @property
-    def is_connected(self):
+    def is_connected(self) -> bool:
         return self.client is not None and self.client.is_connected
 
-    async def connect(self, device):
+    async def connect(self, device: BLEDevice | str) -> None:
         """Connect to the device, raising BLEException when that is not possible."""
         if self.is_connected:
             if device == self.device:
@@ -86,25 +89,27 @@ class BLETransport:
             raise BLEException(f"Failed to connect to {device}: {e or type(e).__name__}") from e
         logger.info(f"Connected to {device}")
 
-    async def disconnect(self):
+    async def disconnect(self) -> None:
         if self.is_connected:
             await self.client.disconnect()
             logger.info("Disconnected.")
 
-    async def write(self, data, char_uuid):
+    async def write(self, data: bytes, char_uuid: str) -> None:
         with self._connected_client() as client:
             await client.write_gatt_char(char_uuid, data)
 
-    async def start_notification(self, char_uuid, handler):
+    async def start_notification(
+        self, char_uuid: str, handler: Callable[[BleakGATTCharacteristic, bytearray], None]
+    ) -> None:
         with self._connected_client() as client:
             await client.start_notify(char_uuid, handler)
 
-    async def stop_notification(self, char_uuid):
+    async def stop_notification(self, char_uuid: str) -> None:
         with self._connected_client() as client:
             await client.stop_notify(char_uuid)
 
     @contextmanager
-    def _connected_client(self):
+    def _connected_client(self) -> Iterator[BleakClient]:
         """Yield the client, turning bleak errors into BLEException."""
         if not self.is_connected:
             raise BLEException("BLE client is not connected.")

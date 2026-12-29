@@ -1,4 +1,5 @@
 import sys
+
 from loguru import logger
 
 LOG_FORMAT = "<blue>{time}</blue> | <level>{level}</level> | {message}"

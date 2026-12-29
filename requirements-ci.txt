@@ -23,6 +23,7 @@ pyobjc-framework-libdispatch==13.1 ; sys_platform == "darwin"
 pytest-asyncio==1.5.0
 pytest==9.2.0
 rich==15.0.0
+ruff==0.17.8
 six==1.17.0
 typing-extensions==4.16.0 ; sys_platform == "win32" or python_version == "3.12"
 wand==0.7.4
