@@ -72,3 +72,10 @@ def test_unreadable_image_is_an_error(tmp_path):
 
 def test_quantity_must_be_positive(image):
     assert run("print", "-i", image, "-n", "0").exit_code == 2
+
+
+def test_d11_print_head_is_96_pixels_wide(printer, image):
+    assert run("print", "-m", "d11", "-i", image).exit_code == 0
+    result = run("print", "-m", "D11", "-i", image, "--ho", "1")
+    assert result.exit_code == 1
+    assert "at most 96 px" in result.output

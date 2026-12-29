@@ -12,6 +12,9 @@ from NiimPrintX.nimmy.printer import InfoEnum, PrinterClient
 
 logger = get_logger()
 
+# Print head width of each model
+MAX_WIDTH_PX = {"b1": 384, "b18": 384, "b21": 384, "d11": 96, "d11_h": 144, "d110": 96}
+
 
 @click.group(context_settings={"help_option_names": ["-h", "--help"]})
 @click.option(
@@ -85,7 +88,7 @@ def niimbot_cli(ctx, verbose):
 def print_command(model, density, rotate, image, quantity, vertical_offset, horizontal_offset):
     logger.info("Niimbot Printing Start")
 
-    max_width_px = 384 if model in ("b1", "b18", "b21") else 240
+    max_width_px = MAX_WIDTH_PX[model]
 
     if model in ("b18", "d11", "d11_h", "d110") and density > 3:
         print_info(f"{model.upper()} supports density 1 to 3, using 3")
