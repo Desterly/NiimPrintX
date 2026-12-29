@@ -6,7 +6,7 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.backends.device import BLEDevice
 from bleak.exc import BleakError
 
-from .exception import BLEException
+from .exception import BLEException, DeviceNotFound
 from .logger_config import get_logger
 
 logger = get_logger()
@@ -35,7 +35,7 @@ async def find_device(device_name_prefix: str) -> BLEDevice:
             candidates.append((rank, device))
 
     if not candidates:
-        raise BLEException(f"Failed to find device {device_name_prefix}")
+        raise DeviceNotFound(f"Failed to find device {device_name_prefix}")
     return min(candidates, key=lambda candidate: candidate[0])[1]
 
 

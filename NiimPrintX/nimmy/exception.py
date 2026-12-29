@@ -2,6 +2,10 @@ class BLEException(Exception):
     pass
 
 
+class DeviceNotFound(BLEException):
+    """No matching printer is in range."""
+
+
 class PrinterException(Exception):
     pass
 

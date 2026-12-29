@@ -45,7 +45,7 @@ def text_layout(item: TextItem, model: PrinterModel) -> tuple[QPainterPath, QRec
 
     lines = item.text.split("\n")
     widths = [metrics.horizontalAdvance(line) for line in lines]
-    total_width = max(*widths, 1.0) if len(widths) > 1 else max(widths[0], 1.0)
+    total_width = max([1.0, *widths])
 
     path = QPainterPath()
     path.setFillRule(Qt.FillRule.WindingFill)
