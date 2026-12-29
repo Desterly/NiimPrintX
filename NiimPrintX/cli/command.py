@@ -8,12 +8,12 @@ from NiimPrintX.nimmy.bluetooth import find_device
 from NiimPrintX.nimmy.exception import BLEException, PrinterException
 from NiimPrintX.nimmy.helper import print_error, print_info, print_success
 from NiimPrintX.nimmy.logger_config import get_logger, setup_logger
+from NiimPrintX.nimmy.models import MODELS
 from NiimPrintX.nimmy.printer import InfoEnum, PrinterClient
 
 logger = get_logger()
 
-# Print head width of each model
-MAX_WIDTH_PX = {"b1": 384, "b18": 384, "b21": 384, "d11": 96, "d11_h": 144, "d110": 96}
+CLI_MODELS = ["b1", "b18", "b21", "d11", "d11_h", "d110"]
 
 
 @click.group(context_settings={"help_option_names": ["-h", "--help"]})
@@ -35,7 +35,7 @@ def niimbot_cli(ctx, verbose):
 @click.option(
     "-m",
     "--model",
-    type=click.Choice(["b1", "b18", "b21", "d11", "d11_h", "d110"], False),
+    type=click.Choice(CLI_MODELS, False),
     default="d110",
     show_default=True,
     help="Niimbot printer model",
@@ -88,11 +88,12 @@ def niimbot_cli(ctx, verbose):
 def print_command(model, density, rotate, image, quantity, vertical_offset, horizontal_offset):
     logger.info("Niimbot Printing Start")
 
-    max_width_px = MAX_WIDTH_PX[model]
+    max_width_px = MODELS[model].head_px
+    max_density = MODELS[model].max_density
 
-    if model in ("b18", "d11", "d11_h", "d110") and density > 3:
-        print_info(f"{model.upper()} supports density 1 to 3, using 3")
-        density = 3
+    if density > max_density:
+        print_info(f"{model.upper()} supports density 1 to {max_density}, using {max_density}")
+        density = max_density
 
     try:
         with Image.open(image) as source:
@@ -138,7 +139,7 @@ async def _print(model, density, image, quantity, vertical_offset, horizontal_of
 @click.option(
     "-m",
     "--model",
-    type=click.Choice(["b1", "b18", "b21", "d11", "d11_h", "d110"], False),
+    type=click.Choice(CLI_MODELS, False),
     default="d110",
     show_default=True,
     help="Niimbot printer model",
