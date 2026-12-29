@@ -1,3 +1,5 @@
+from contextlib import contextmanager
+
 from bleak import BleakClient, BleakScanner
 from bleak.exc import BleakError
 
@@ -90,19 +92,23 @@ class BLETransport:
             logger.info("Disconnected.")
 
     async def write(self, data, char_uuid):
-        if self.client and self.client.is_connected:
-            await self.client.write_gatt_char(char_uuid, data)
-        else:
-            raise BLEException("BLE client is not connected.")
+        with self._connected_client() as client:
+            await client.write_gatt_char(char_uuid, data)
 
     async def start_notification(self, char_uuid, handler):
-        if self.client and self.client.is_connected:
-            await self.client.start_notify(char_uuid, handler)
-        else:
-            raise BLEException("BLE client is not connected.")
+        with self._connected_client() as client:
+            await client.start_notify(char_uuid, handler)
 
     async def stop_notification(self, char_uuid):
-        if self.client and self.client.is_connected:
-            await self.client.stop_notify(char_uuid)
-        else:
+        with self._connected_client() as client:
+            await client.stop_notify(char_uuid)
+
+    @contextmanager
+    def _connected_client(self):
+        """Yield the client, turning bleak errors into BLEException."""
+        if not self.is_connected:
             raise BLEException("BLE client is not connected.")
+        try:
+            yield self.client
+        except (BleakError, OSError) as e:
+            raise BLEException(f"Bluetooth operation failed: {e or type(e).__name__}") from e

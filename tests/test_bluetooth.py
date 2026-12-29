@@ -74,3 +74,18 @@ async def test_transport_wraps_connect_errors(fake_bleak, monkeypatch, error):
     monkeypatch.setattr(fake_bleak, "connect", fail)
     with pytest.raises(BLEException, match="Failed to connect"):
         await bluetooth.BLETransport().connect("AA:BB")
+
+
+async def test_transport_wraps_write_errors(fake_bleak, monkeypatch):
+    async def fail(self, char, data):
+        raise bluetooth.BleakError("link lost")
+
+    monkeypatch.setattr(fake_bleak, "write_gatt_char", fail)
+    async with bluetooth.BLETransport("AA:BB") as transport:
+        with pytest.raises(BLEException, match="link lost"):
+            await transport.write(b"x", "uuid")
+
+
+async def test_transport_write_requires_connection():
+    with pytest.raises(BLEException, match="not connected"):
+        await bluetooth.BLETransport().write(b"x", "uuid")
